@@ -7,3 +7,5 @@ node_modules/
 *ed25519*
 .env
 .env.*
+__pycache__/
+*.pyc
