@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.resolve(__dirname, '../dist');
 const PORT = Number(process.env.PORT || 4173);
+const API_PORT = Number(process.env.API_PORT || 38080);
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -22,6 +23,28 @@ const MIME = {
 };
 
 const server = http.createServer((req, res) => {
+  if ((req.url || '').startsWith('/api/')) {
+    const proxyReq = http.request(
+      {
+        hostname: '127.0.0.1',
+        port: API_PORT,
+        path: req.url,
+        method: req.method,
+        headers: req.headers,
+      },
+      (proxyRes) => {
+        res.writeHead(proxyRes.statusCode || 502, proxyRes.headers);
+        proxyRes.pipe(res);
+      }
+    );
+    proxyReq.on('error', () => {
+      res.writeHead(502, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: false, error: 'Local API server not running' }));
+    });
+    req.pipe(proxyReq);
+    return;
+  }
+
   const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
   let filePath = path.join(DIST, urlPath);
 
@@ -44,5 +67,5 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(PORT, '127.0.0.1', () => {
-  console.log(`Preview server listening at http://127.0.0.1:${PORT}`);
+  console.log(`Preview server listening at http://127.0.0.1:${PORT} (proxying /api/* -> :${API_PORT})`);
 });
