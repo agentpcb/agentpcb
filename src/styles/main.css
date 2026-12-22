@@ -2753,3 +2753,555 @@ button {
     flex: 1;
   }
 }
+
+
+/* ==========================================================================
+   AgentPCB Lab — Authentic Benchmark & Hardware Review Publication Layout
+   ========================================================================== */
+
+.lab-masthead {
+  padding-block: 1.5rem 1.35rem;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--bg-surface);
+}
+
+.lab-masthead-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
+}
+
+.lab-kicker-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.9rem;
+  margin-bottom: 0.55rem;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+}
+
+.lab-kicker-bar strong {
+  color: var(--accent-primary);
+  font-weight: 600;
+}
+
+.lab-title {
+  margin: 0 0 0.45rem;
+  font-family: var(--font-display);
+  font-size: clamp(1.65rem, 3vw, 2.35rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  color: var(--ink-primary);
+}
+
+.lab-sub {
+  margin: 0;
+  max-width: 68ch;
+  font-size: 0.94rem;
+  line-height: 1.6;
+  color: var(--ink-secondary);
+}
+
+.lab-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.15rem;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+}
+
+.legend-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  display: inline-block;
+}
+
+.legend-swatch.is-measured {
+  background: var(--accent-primary);
+}
+
+.legend-swatch.is-est {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--accent-copper),
+    var(--accent-copper) 3px,
+    transparent 3px,
+    transparent 6px
+  );
+  border: 1px solid var(--accent-copper);
+}
+
+/* ---------- Above-the-Fold Benchmark Charts Deck ---------- */
+.charts-section {
+  padding-block: 1.75rem 2.75rem;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.workload-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  margin-bottom: 1.15rem;
+}
+
+.workload-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.wl-tab {
+  padding: 0.46rem 0.88rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--hairline-strong);
+  background: var(--bg-surface);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.wl-tab:hover {
+  color: var(--ink-primary);
+  background: var(--bg-hover);
+}
+
+.wl-tab.is-active {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: hsl(42 30% 97%);
+}
+
+[data-theme="dark"] .wl-tab.is-active {
+  color: hsl(156 20% 7%);
+}
+
+.workload-meta {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+}
+
+.chart-deck {
+  display: grid;
+  grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.82fr);
+  gap: 1.25rem;
+  align-items: stretch;
+}
+
+.chart-panel {
+  background: var(--bg-surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-subtle);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.chart-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1.15rem;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--bg-recessed);
+}
+
+.chart-panel-head h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.chart-panel-head span {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+
+/* Horizontal Benchmark Ladder Bars */
+.ladder-list {
+  padding: 0.75rem 1.15rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  flex: 1;
+}
+
+.ladder-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.45rem 0.55rem;
+  margin-inline: -0.55rem;
+  border-radius: var(--radius-sm);
+  text-align: left;
+  width: calc(100% + 1.1rem);
+  transition: background-color 0.15s;
+}
+
+.ladder-row:hover {
+  background: var(--bg-hover);
+}
+
+.ladder-row-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.ladder-name {
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.ladder-sub-spec {
+  font-family: var(--font-mono);
+  font-size: 0.73rem;
+  color: var(--ink-muted);
+  margin-left: 0.4rem;
+}
+
+.ladder-val-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+
+.ladder-tok {
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.prov-tag {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 600;
+  padding: 0.1rem 0.36rem;
+  border-radius: 3px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.prov-tag.is-measured {
+  background: var(--accent-primary-soft);
+  color: var(--accent-primary);
+}
+
+.prov-tag.is-est {
+  background: var(--accent-copper-soft);
+  color: var(--accent-copper);
+}
+
+.prov-tag.is-oom {
+  background: var(--bg-recessed);
+  color: var(--ink-muted);
+}
+
+.ladder-track {
+  height: 11px;
+  border-radius: 3px;
+  background: var(--bg-recessed);
+  overflow: hidden;
+}
+
+.ladder-fill {
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent-primary);
+  transition: width 0.4s var(--ease-out);
+}
+
+.ladder-fill.is-est {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--accent-copper),
+    var(--accent-copper) 5px,
+    hsla(23, 62%, 43%, 0.45) 5px,
+    hsla(23, 62%, 43%, 0.45) 10px
+  );
+}
+
+.ladder-src {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Price vs Speed SVG Scatter Chart */
+.scatter-wrap {
+  padding: 0.85rem 1rem 0.65rem;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.scatter-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.scatter-dot {
+  cursor: pointer;
+  transition: r 0.15s;
+}
+
+.scatter-caption {
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--hairline);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+
+/* ---------- Editorial Review Briefs Strip (Notebookcheck / RTINGS style) ---------- */
+.reviews-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.15rem;
+}
+
+.review-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  padding: 1.25rem 1.3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  box-shadow: var(--shadow-subtle);
+}
+
+.review-kicker {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--accent-copper);
+}
+
+.review-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.04rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--ink-primary);
+}
+
+.review-body {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.62;
+  color: var(--ink-secondary);
+  flex: 1;
+}
+
+.review-action {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--hairline);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--accent-primary);
+  font-weight: 600;
+}
+
+/* ---------- RTINGS-style 4-Axis Sub-Score Meters (Inside Detail Drawer & PK) ---------- */
+.meter-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem 1rem;
+  padding: 0.9rem 1rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+}
+
+.meter-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.24rem;
+}
+
+.meter-head {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 0.73rem;
+  color: var(--ink-secondary);
+}
+
+.meter-head strong {
+  color: var(--ink-primary);
+}
+
+.meter-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--bg-recessed);
+  overflow: hidden;
+}
+
+.meter-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent-primary);
+}
+
+/* ---------- Methodology Disclosure Banner ---------- */
+.methodology-box {
+  padding: 1.15rem 1.35rem;
+  margin-bottom: 1.5rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--hairline);
+  border-left: 3px solid var(--accent-primary);
+  border-radius: var(--radius-sm);
+  font-size: 0.88rem;
+  line-height: 1.65;
+  color: var(--ink-secondary);
+}
+
+.methodology-box strong {
+  color: var(--ink-primary);
+}
+
+@media (max-width: 1024px) {
+  .chart-deck,
+  .reviews-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .meter-grid {
+    grid-template-columns: 1fr;
+  }
+  .ladder-sub-spec {
+    display: none;
+  }
+}
+
+/* Right-Column Workload Key Findings Panel (Balances Chart Deck Height) */
+.scatter-insights {
+  padding: 1rem 1.15rem 1.15rem;
+  border-top: 1px solid var(--hairline);
+  background: var(--bg-canvas);
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.insight-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
+}
+
+.insight-kpi-box {
+  padding: 0.7rem 0.8rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+}
+
+.insight-kpi-k {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-muted);
+  margin-bottom: 0.22rem;
+}
+
+.insight-kpi-v {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.insight-kpi-s {
+  display: block;
+  margin-top: 0.14rem;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--accent-primary);
+}
+
+.insight-note {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.58;
+  color: var(--ink-secondary);
+}
+
+.insight-cmd-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--accent-copper);
+}
+
+.ladder-row-left {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.ladder-sub-spec {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chart-panel-head h2 {
+  white-space: nowrap;
+}

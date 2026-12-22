@@ -14,12 +14,9 @@
   /* ---------- Theme Toggle ---------- */
   const root = document.documentElement;
   const themeButtons = document.querySelectorAll('[data-theme-toggle]');
-
   function applyTheme(theme) {
     root.setAttribute('data-theme', theme);
-    try {
-      localStorage.setItem('agentpcb-theme', theme);
-    } catch (_) {}
+    try { localStorage.setItem('agentpcb-theme', theme); } catch (_) {}
     themeButtons.forEach((btn) => {
       const isDark = theme === 'dark';
       btn.setAttribute('aria-pressed', String(isDark));
@@ -31,7 +28,6 @@
       }
     });
   }
-
   applyTheme(root.getAttribute('data-theme') || 'light');
   themeButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -39,7 +35,7 @@
     });
   });
 
-  /* ---------- Mobile Header Drawer ---------- */
+  /* ---------- Mobile Header Drawer & Docs Sub-Nav ---------- */
   const menuToggle = document.getElementById('mobile-menu-toggle');
   const mobileDrawer = document.getElementById('mobile-drawer');
   if (menuToggle && mobileDrawer) {
@@ -59,7 +55,6 @@
     });
   }
 
-  /* ---------- Mobile Docs Sub-Nav ---------- */
   const docsToggle = document.getElementById('mobile-docs-toggle');
   const docsPanel = document.getElementById('mobile-docs-panel');
   if (docsToggle && docsPanel) {
@@ -75,88 +70,56 @@
       const block = btn.closest('.code-block');
       const code = block ? block.querySelector('pre code') : null;
       if (!code) return;
-      const original = btn.textContent;
+      const orig = btn.textContent;
       try {
         await navigator.clipboard.writeText(code.textContent || '');
         btn.textContent = btn.dataset.copiedLabel || (IS_ZH ? '已复制' : 'Copied');
-      } catch (_) {
-        btn.textContent = 'Error';
-      }
-      setTimeout(() => {
-        btn.textContent = original;
-      }, 1500);
+      } catch (_) {}
+      setTimeout(() => { btn.textContent = orig; }, 1500);
     });
   });
 
-  /* ---------- Docs On-Page TOC Scroll Spy ---------- */
+  /* ---------- Docs TOC Scroll Spy ---------- */
   const tocLinks = Array.from(document.querySelectorAll('.toc-list a'));
   if (tocLinks.length && 'IntersectionObserver' in window) {
-    const headings = tocLinks
-      .map((a) => document.getElementById((a.getAttribute('href') || '').slice(1)))
-      .filter(Boolean);
-    const setActive = (id) => {
-      tocLinks.forEach((a) => a.classList.toggle('is-active', a.getAttribute('href') === `#${id}`));
-    };
-    const obs = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((e) => {
-          if (e.isIntersecting) setActive(e.target.id);
-        });
-      },
-      { rootMargin: '-84px 0px -65% 0px', threshold: 0 }
-    );
+    const headings = tocLinks.map((a) => document.getElementById((a.getAttribute('href') || '').slice(1))).filter(Boolean);
+    const setActive = (id) => tocLinks.forEach((a) => a.classList.toggle('is-active', a.getAttribute('href') === `#${id}`));
+    const obs = new IntersectionObserver((entries) => {
+      entries.forEach((e) => { if (e.isIntersecting) setActive(e.target.id); });
+    }, { rootMargin: '-84px 0px -65% 0px', threshold: 0 });
     headings.forEach((h) => obs.observe(h));
   }
 
-  /* ---------- Subtle Reveal Observer ---------- */
-  const reveals = document.querySelectorAll('.reveal');
-  if (reveals.length) {
-    const prefersReduced =
-      window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced || !('IntersectionObserver' in window)) {
-      reveals.forEach((el) => el.classList.add('is-visible'));
-    } else {
-      const revObs = new IntersectionObserver(
-        (entries, obs) => {
-          entries.forEach((entry) => {
-            if (entry.isIntersecting) {
-              entry.target.classList.add('is-visible');
-              obs.unobserve(entry.target);
-            }
-          });
-        },
-        { rootMargin: '0px 0px 100px 0px', threshold: 0.01 }
-      );
-      reveals.forEach((el) => revObs.observe(el));
-    }
-  }
-
   /* ==========================================================================
-     AgentPCB Flagship Index App (Home Page)
+     AgentPCB Lab — Benchmark Charts, Separated Databases, PK & Live SQLite API
      ========================================================================== */
-  const payloadEl = document.getElementById('index-payload');
+  const payloadEl = document.getElementById('bench-payload');
   if (!payloadEl) return;
 
-  let PAYLOAD = { items: [], models: [], presets: [] };
+  let DATA = { workloads: [], compute: [], models: [], edge: [], presets: [] };
   try {
-    PAYLOAD = JSON.parse(payloadEl.textContent || '{}');
+    DATA = JSON.parse(payloadEl.textContent || '{}');
   } catch (_) {
     return;
   }
 
-  const ITEMS = PAYLOAD.items || [];
-  const MODELS = PAYLOAD.models || [];
-  const PRESETS = PAYLOAD.presets || [];
-  const ITEM_BY_ID = new Map(ITEMS.map((it) => [it.id, it]));
+  const WORKLOADS = DATA.workloads || [];
+  const COMPUTE = DATA.compute || [];
+  const MODELS = DATA.models || [];
+  const EDGE = DATA.edge || [];
+  const PRESETS = DATA.presets || [];
+
+  const COMPUTE_MAP = new Map(COMPUTE.map((h) => [h.id, h]));
+  const ALL_BY_ID = new Map([...COMPUTE, ...MODELS, ...EDGE].map((x) => [x.id, x]));
 
   const STATE = {
-    activeModelId: MODELS[0]?.id || '',
-    category: 'all',
+    workloadId: WORKLOADS[0]?.id || 'qwen4_35b_a3b',
+    tableTab: 'compute', // compute | models | edge
+    computeSort: 'qwen4',
     search: '',
-    sortBy: 'score',
-    pkA: PRESETS[0]?.a || ITEMS[0]?.id || '',
-    pkB: PRESETS[0]?.b || ITEMS[1]?.id || '',
-    drawerItemId: null,
+    pkA: PRESETS[0]?.a || COMPUTE[0]?.id || '',
+    pkB: PRESETS[0]?.b || COMPUTE[1]?.id || '',
+    drawerHwId: null,
     votes: {},
     myVotes: {},
     commentCounts: {},
@@ -164,316 +127,467 @@
     submissionCount: 0,
   };
 
-  const CAT_LABELS = IS_ZH
-    ? { all: '全部', compute: '本地主机 & GPU', edge: '开源 & 边缘硬件', model: '国产/开源模型', tool: 'AI 硬件工具' }
-    : { all: 'All', compute: 'Local Compute & GPU', edge: 'Edge & Maker Kits', model: 'Open Models', tool: 'AI EDA Tools' };
-
   const TAG_LABELS = IS_ZH
-    ? { review: '选购评价', benchmark: '实测跑分', question: '咨询求助', warning: '避坑提醒' }
-    : { review: 'Review', benchmark: 'Benchmark', question: 'Question', warning: 'Heads-up' };
+    ? { benchmark: '实测日志', review: '使用评价', warning: '避坑提醒', question: '选型咨询' }
+    : { benchmark: 'Benchmark Log', review: 'Review', warning: 'Heads-up', question: 'Question' };
 
-  function formatTime(ts) {
+  function fmtTime(ts) {
     if (!ts) return '';
     const d = new Date(ts * 1000);
-    const pad = (n) => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    const p = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
   }
 
-  function estimateTokPerSec(hw, model) {
-    if (!hw || !model || !hw.bandwidthGbs || !hw.usableVramGb) {
-      return { fits: 'oom', tok: 0 };
+  function provBadge(type) {
+    if (type === 'measured') {
+      return `<span class="prov-tag is-measured">${IS_ZH ? '实测' : 'MEASURED'}</span>`;
     }
-    if (hw.usableVramGb < model.vramQ4) {
-      return { fits: 'oom', tok: 0 };
+    if (type === 'est') {
+      return `<span class="prov-tag is-est">${IS_ZH ? '估算' : 'EST.'}</span>`;
     }
-    const raw = (hw.bandwidthGbs * (hw.effFactor || 0.75)) / model.activeGbQ4;
-    const tok = Math.max(1, Math.min(360, Math.round(raw)));
-    const fits = hw.usableVramGb < model.vramQ4 * 1.25 ? 'tight' : 'fit';
-    return { fits, tok };
+    return `<span class="prov-tag is-oom">OOM</span>`;
   }
 
-  function getItemVotes(id) {
+  function overallRating(hw) {
+    const r = hw.ratings;
+    if (!r) return '8.0';
+    return ((r.speed * 0.35 + r.capacity * 0.25 + r.efficiency * 0.2 + r.ecosystem * 0.2)).toFixed(1);
+  }
+
+  function getVotes(id) {
     return STATE.votes[id] || { up: 0, down: 0 };
   }
 
-  /* ---------- 1. Render Live Speed Matcher ---------- */
-  const matcherTabsEl = document.getElementById('matcher-model-tabs');
-  const matcherNoteEl = document.getElementById('matcher-model-note');
-  const matcherOllamaText = document.getElementById('matcher-ollama-text');
-  const matcherOllamaCopy = document.getElementById('matcher-ollama-copy');
-  const matcherResultsEl = document.getElementById('matcher-results');
-
-  function renderMatcher() {
-    if (!matcherResultsEl) return;
-    const model = MODELS.find((m) => m.id === STATE.activeModelId) || MODELS[0];
-    if (!model) return;
-
-    if (matcherTabsEl) {
-      matcherTabsEl.querySelectorAll('[data-matcher-model]').forEach((btn) => {
-        const active = btn.dataset.matcherModel === model.id;
-        btn.classList.toggle('is-active', active);
-        btn.setAttribute('aria-selected', String(active));
-      });
-    }
-    if (matcherNoteEl) {
-      matcherNoteEl.textContent = IS_ZH ? model.noteZh : model.noteEn;
-    }
-    if (matcherOllamaText) {
-      matcherOllamaText.textContent = model.ollama;
-    }
-
-    const hwList = ITEMS.filter((it) => it.usableVramGb > 0 && it.bandwidthGbs > 0)
-      .map((hw) => {
-        const est = estimateTokPerSec(hw, model);
-        return { hw, ...est };
-      })
-      .sort((a, b) => {
-        const rank = { fit: 0, tight: 1, oom: 2 };
-        if (rank[a.fits] !== rank[b.fits]) return rank[a.fits] - rank[b.fits];
-        if (a.fits !== 'oom') {
-          // Prefer local buyable boxes first over cloud, then speed
-          const aCloud = a.hw.priceUnit === 'hour' ? 1 : 0;
-          const bCloud = b.hw.priceUnit === 'hour' ? 1 : 0;
-          if (aCloud !== bCloud) return aCloud - bCloud;
-          return b.tok - a.tok;
-        }
-        return b.hw.usableVramGb - a.hw.usableVramGb;
-      })
-      .slice(0, 6);
-
-    const maxTok = Math.max(1, ...hwList.map((x) => x.tok));
-
-    matcherResultsEl.innerHTML = hwList
-      .map(({ hw, fits, tok }) => {
-        const badgeText =
-          fits === 'fit'
-            ? IS_ZH ? '流畅运行' : 'Fits'
-            : fits === 'tight'
-              ? IS_ZH ? '显存较紧' : 'Tight'
-              : IS_ZH ? '显存不足' : 'OOM';
-        const badgeCls = fits === 'fit' ? '' : fits === 'tight' ? ' is-tight' : ' is-oom';
-        const speedHtml =
-          fits === 'oom'
-            ? `<span class="matcher-speed-val is-oom">${IS_ZH ? `需 ≥${model.vramQ4} GB` : `Needs ≥${model.vramQ4} GB`}</span>`
-            : `<span class="matcher-speed-val">~${tok} tok/s</span>`;
-        const pct = fits === 'oom' ? 0 : Math.max(8, Math.round((tok / maxTok) * 100));
-        const price = IS_ZH ? hw.priceLabelZh : hw.priceLabelEn;
-
-        return `
-        <div class="matcher-card">
-          <div class="matcher-card-top">
-            <button type="button" class="lb-item-btn" data-open-detail="${esc(hw.id)}">
-              <span class="matcher-hw-name">${esc(hw.name)}</span>
-            </button>
-            <span class="matcher-fit-badge${badgeCls}">${badgeText}</span>
-          </div>
-          <div class="matcher-speed-row">
-            ${speedHtml}
-            <span class="matcher-price">${esc(price)}</span>
-          </div>
-          <div class="matcher-bar-track"><div class="matcher-bar-fill" style="width:${pct}%"></div></div>
-          <div class="matcher-card-meta">${esc(hw.memoryLabel)} · ${hw.bandwidthGbs} GB/s</div>
-        </div>`;
-      })
-      .join('');
-  }
-
-  if (matcherTabsEl) {
-    matcherTabsEl.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-matcher-model]');
-      if (!btn) return;
-      STATE.activeModelId = btn.dataset.matcherModel;
-      renderMatcher();
-    });
-  }
-
-  if (matcherOllamaCopy && matcherOllamaText) {
-    matcherOllamaCopy.addEventListener('click', async () => {
-      const orig = matcherOllamaCopy.textContent;
-      try {
-        await navigator.clipboard.writeText(matcherOllamaText.textContent || '');
-        matcherOllamaCopy.textContent = IS_ZH ? '已复制' : 'Copied';
-      } catch (_) {}
-      setTimeout(() => {
-        matcherOllamaCopy.textContent = orig;
-      }, 1400);
-    });
-  }
-
-  /* ---------- 2. Render Leaderboard (Desktop Table + Mobile Cards) ---------- */
-  const lbTbody = document.getElementById('lb-tbody');
-  const lbMobile = document.getElementById('lb-mobile-list');
-  const lbCountEl = document.getElementById('lb-visible-count');
-  const lbTabsEl = document.getElementById('lb-tabs');
-  const lbSearchEl = document.getElementById('lb-search');
-  const lbSortEl = document.getElementById('lb-sort');
-
-  function getFilteredItems() {
-    const q = STATE.search.trim().toLowerCase();
-    let list = ITEMS.filter((it) => {
-      if (STATE.category !== 'all' && it.category !== STATE.category) return false;
-      if (!q) return true;
-      const hay = `${it.name} ${it.subZh} ${it.subEn} ${it.origin} ${it.fitTagZh} ${it.fitTagEn} ${it.verdictZh} ${it.verdictEn}`.toLowerCase();
-      return hay.includes(q);
-    });
-
-    list = list.slice().sort((a, b) => {
-      if (STATE.sortBy === 'value') return b.valueScore - a.valueScore || b.score - a.score;
-      if (STATE.sortBy === 'bandwidth') return (b.bandwidthGbs || 0) - (a.bandwidthGbs || 0) || b.score - a.score;
-      if (STATE.sortBy === 'price_asc') {
-        const pa = a.priceUnit === 'buy' ? a.priceUsd : a.priceUnit === 'free' ? 0 : 99999;
-        const pb = b.priceUnit === 'buy' ? b.priceUsd : b.priceUnit === 'free' ? 0 : 99999;
-        return pa - pb || b.score - a.score;
-      }
-      if (STATE.sortBy === 'votes') {
-        const va = getItemVotes(a.id);
-        const vb = getItemVotes(b.id);
-        return vb.up - vb.down - (va.up - va.down) || b.score - a.score;
-      }
-      return b.score - a.score || b.valueScore - a.valueScore;
-    });
-    return list;
-  }
-
-  function renderVoteButtons(itemId) {
-    const v = getItemVotes(itemId);
-    const mine = STATE.myVotes[itemId];
+  function renderVoteHtml(id) {
+    const v = getVotes(id);
+    const mine = STATE.myVotes[id];
     return `
       <div class="vote-group">
-        <button type="button" class="vote-btn${mine === 'up' ? ' is-voted-up' : ''}" data-vote-item="${esc(itemId)}" data-vote-dir="up" title="${IS_ZH ? '投“值”' : 'Vote Worth It'}">
-          ▲ <span>${v.up}</span>
-        </button>
-        <button type="button" class="vote-btn${mine === 'down' ? ' is-voted-down' : ''}" data-vote-item="${esc(itemId)}" data-vote-dir="down" title="${IS_ZH ? '投“偏贵/一般”' : 'Vote Skip'}">
-          ▼ <span>${v.down}</span>
-        </button>
+        <button type="button" class="vote-btn${mine === 'up' ? ' is-voted-up' : ''}" data-vote-item="${esc(id)}" data-vote-dir="up" title="${IS_ZH ? '推荐' : 'Recommend'}">▲ <span>${v.up}</span></button>
+        <button type="button" class="vote-btn${mine === 'down' ? ' is-voted-down' : ''}" data-vote-item="${esc(id)}" data-vote-dir="down" title="${IS_ZH ? '偏贵/不推荐' : 'Skip'}">▼ <span>${v.down}</span></button>
       </div>`;
   }
 
-  function renderLeaderboard() {
-    const list = getFilteredItems();
-    if (lbCountEl) {
-      lbCountEl.textContent = String(list.length);
+  /* ---------- 1. Render Above-the-Fold Ladder Chart + Price vs Speed Scatter Plot ---------- */
+  const wlTabsEl = document.getElementById('workload-tabs');
+  const wlMetaEl = document.getElementById('workload-meta');
+  const ladderEl = document.getElementById('ladder-list');
+  const scatterSvgEl = document.getElementById('scatter-svg');
+  const scatterCapEl = document.getElementById('scatter-caption');
+
+  function renderCharts() {
+    const wl = WORKLOADS.find((w) => w.id === STATE.workloadId) || WORKLOADS[0];
+    if (!wl) return;
+
+    if (wlTabsEl) {
+      wlTabsEl.querySelectorAll('[data-wl]').forEach((b) => {
+        const active = b.dataset.wl === wl.id;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-selected', String(active));
+      });
+    }
+    if (wlMetaEl) {
+      wlMetaEl.textContent = IS_ZH ? wl.metaZh : wl.metaEn;
     }
 
-    if (lbTbody) {
-      if (!list.length) {
-        lbTbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:2rem;color:var(--ink-muted);">${IS_ZH ? '没有匹配项，换个关键词试试。' : 'No matching items found.'}</td></tr>`;
-      } else {
-        lbTbody.innerHTML = list
-          .map((it, idx) => {
-            const sub = IS_ZH ? it.subZh : it.subEn;
-            const price = IS_ZH ? it.priceLabelZh : it.priceLabelEn;
-            const fitTag = IS_ZH ? it.fitTagZh : it.fitTagEn;
-            const catClass = it.category === 'model' ? ' cat-model' : it.category === 'edge' ? ' cat-edge' : '';
-            const cCount = STATE.commentCounts[it.id] || 0;
-            const inPk = STATE.pkA === it.id || STATE.pkB === it.id;
+    const rows = COMPUTE.map((hw) => {
+      const b = hw.benchmarks[wl.id] || { tok: 0, type: 'oom', src: '' };
+      return { hw, b };
+    }).sort((a, b) => {
+      if (a.b.type === 'oom' && b.b.type !== 'oom') return 1;
+      if (b.b.type === 'oom' && a.b.type !== 'oom') return -1;
+      return b.b.tok - a.b.tok;
+    });
 
+    const maxTok = Math.max(10, ...rows.map((r) => r.b.tok));
+
+    if (ladderEl) {
+      ladderEl.innerHTML = rows
+        .map(({ hw, b }) => {
+          const pct = b.type === 'oom' ? 0 : Math.max(4, Math.round((b.tok / maxTok) * 100));
+          const price = IS_ZH ? hw.priceZh : hw.priceEn;
+          const tokStr = b.type === 'oom' ? (IS_ZH ? '显存不足' : 'OOM') : `${b.tok.toFixed(1)} tok/s`;
+          return `
+          <button type="button" class="ladder-row" data-open-hw="${esc(hw.id)}">
+            <div class="ladder-row-top">
+              <div class="ladder-row-left">
+                <span class="ladder-name" style="white-space:nowrap;">${esc(hw.name)}</span>
+                <span class="ladder-sub-spec">${hw.memoryGb}GB · ${esc(price)}</span>
+              </div>
+              <div class="ladder-val-group">
+                ${provBadge(b.type)}
+                <span class="ladder-tok">${esc(tokStr)}</span>
+              </div>
+            </div>
+            <div class="ladder-track">
+              <div class="ladder-fill${b.type === 'est' ? ' is-est' : ''}" style="width:${pct}%"></div>
+            </div>
+            <div class="ladder-src">${esc(b.src)}</div>
+          </button>`;
+        })
+        .join('');
+    }
+
+    /* Populate Right-Column Workload Key Findings Panel */
+    const insightsEl = document.getElementById('scatter-insights');
+    if (insightsEl) {
+      const localRuns = rows.filter((r) => !r.hw.isCloud && r.b.type !== 'oom');
+      const fastest = localRuns[0];
+      const bestVal = localRuns.slice().sort((a, b) => b.b.tok / b.hw.priceUsd - a.b.tok / a.hw.priceUsd)[0];
+      const valRatio = bestVal ? ((bestVal.b.tok / bestVal.hw.priceUsd) * 1000).toFixed(1) : '—';
+      insightsEl.innerHTML = `
+        <div class="insight-kpi-row">
+          <div class="insight-kpi-box">
+            <span class="insight-kpi-k">${IS_ZH ? '最快本地单机' : 'Fastest Local Box'}</span>
+            <span class="insight-kpi-v">${fastest ? esc(fastest.hw.name) : '—'}</span>
+            <span class="insight-kpi-s">${fastest ? `${fastest.b.tok.toFixed(1)} tok/s · ${esc(IS_ZH ? fastest.hw.priceZh : fastest.hw.priceEn)}` : ''}</span>
+          </div>
+          <div class="insight-kpi-box">
+            <span class="insight-kpi-k">${IS_ZH ? '每千美元速度冠军' : 'Best tok/s per $1k'}</span>
+            <span class="insight-kpi-v">${bestVal ? esc(bestVal.hw.name) : '—'}</span>
+            <span class="insight-kpi-s">${bestVal ? `${valRatio} tok/s / $1k` : ''}</span>
+          </div>
+        </div>
+        <p class="insight-note">${esc(IS_ZH ? wl.insightZh : wl.insightEn)}</p>
+        <div class="insight-cmd-row">
+          <span>${esc(wl.ollama)}</span>
+          <button type="button" class="mini-btn" data-copy-text="${esc(wl.ollama)}">${IS_ZH ? '复制' : 'Copy'}</button>
+        </div>`;
+    }
+
+    /* Render Clean SVG Price vs Speed Quadrant Scatter Plot (Local Buyable Systems) */
+    if (scatterSvgEl) {
+      const points = rows.filter((r) => !r.hw.isCloud && r.b.type !== 'oom');
+      const W = 440;
+      const H = 310;
+      const padL = 46;
+      const padR = 24;
+      const padT = 26;
+      const padB = 38;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      const maxX = Math.max(7500, ...points.map((p) => p.hw.priceUsd)) * 1.08;
+      const maxY = Math.max(50, ...points.map((p) => p.b.tok)) * 1.15;
+
+      const xScale = (usd) => padL + (usd / maxX) * plotW;
+      const yScale = (tok) => padT + plotH - (tok / maxY) * plotH;
+
+      const midX = xScale(4500);
+      const midY = yScale(maxY * 0.45);
+
+      const xTicks = [2000, 4000, 6000, 8000, 10000].filter((v) => v <= maxX);
+      const yStep = maxY > 200 ? 50 : maxY > 80 ? 25 : 20;
+      const yTicks = [];
+      for (let v = 0; v <= maxY; v += yStep) yTicks.push(v);
+
+      const shortName = (name) =>
+        name
+          .replace('NVIDIA ', '')
+          .replace('AMD Ryzen ', '')
+          .replace('Mac Studio ', '')
+          .replace(' (GB10)', '');
+
+      const svgContent = `
+        <rect x="${padL}" y="${padT}" width="${midX - padL}" height="${midY - padT}" fill="var(--accent-primary-soft)" opacity="0.65" />
+        <text x="${padL + 8}" y="${padT + 15}" font-family="var(--font-mono)" font-size="9.5" fill="var(--accent-primary)" font-weight="600">${IS_ZH ? '高性价比甜点区' : 'SWEET SPOT'}</text>
+        <text x="${W - padR - 6}" y="${padT + plotH - 8}" text-anchor="end" font-family="var(--font-mono)" font-size="9" fill="var(--ink-muted)">${IS_ZH ? '高价 / 特色区' : 'PREMIUM / SPECIALTY'}</text>
+
+        <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="var(--hairline-strong)" stroke-width="1"/>
+        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="var(--hairline-strong)" stroke-width="1"/>
+        <line x1="${midX}" y1="${padT}" x2="${midX}" y2="${padT + plotH}" stroke="var(--hairline)" stroke-dasharray="3 3"/>
+        <line x1="${padL}" y1="${midY}" x2="${W - padR}" y2="${midY}" stroke="var(--hairline)" stroke-dasharray="3 3"/>
+
+        ${xTicks
+          .map(
+            (v) => `
+          <text x="${xScale(v)}" y="${H - 18}" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-muted)">$${v / 1000}k</text>`
+          )
+          .join('')}
+        ${yTicks
+          .map(
+            (v) => `
+          <text x="${padL - 7}" y="${yScale(v) + 3}" text-anchor="end" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-muted)">${v}</text>`
+          )
+          .join('')}
+
+        <text x="${padL + plotW / 2}" y="${H - 3}" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-secondary)">${IS_ZH ? '参考售价 (USD · 越左越便宜)' : 'Street Price (USD · Lower is Left)'}</text>
+        <text x="12" y="${padT + plotH / 2}" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-secondary)" transform="rotate(-90 12 ${padT + plotH / 2})">tok/s</text>
+
+        ${points
+          .map(({ hw, b }) => {
+            const cx = xScale(hw.priceUsd);
+            const cy = yScale(b.tok);
+            const isMeasured = b.type === 'measured';
+            const fill = isMeasured ? 'var(--accent-primary)' : 'var(--accent-copper)';
+            const labelRight = cx < W - 120;
+            const lx = labelRight ? cx + 9 : cx - 9;
+            const anchor = labelRight ? 'start' : 'end';
             return `
-            <tr>
-              <td class="lb-rank">#${String(idx + 1).padStart(2, '0')}</td>
-              <td>
-                <button type="button" class="lb-item-btn" data-open-detail="${esc(it.id)}">
-                  <span class="lb-item-name">${esc(it.name)}</span>
-                  <span class="lb-item-sub">${esc(sub)}</span>
-                  <span class="lb-cat-chip${catClass}">${esc(CAT_LABELS[it.category] || it.category)}</span>
-                </button>
-              </td>
-              <td>
-                <span class="lb-spec-main">${esc(price)}</span>
-                <span class="lb-spec-sub">${esc(it.origin)}</span>
-              </td>
-              <td>
-                <span class="lb-spec-main">${esc(it.memoryLabel)}</span>
-                <span class="lb-spec-sub">${it.bandwidthGbs ? `${it.bandwidthGbs} GB/s · ${esc(it.powerW)}` : esc(it.computeSpec)}</span>
-              </td>
-              <td><span class="lb-fit-note">${esc(fitTag)}</span></td>
-              <td>
-                <span class="score-pill">${it.score}</span>
-                <span class="score-sub">${IS_ZH ? '性价比' : 'Value'} ${it.valueScore}</span>
-              </td>
-              <td>
-                <div class="row-actions">
-                  ${renderVoteButtons(it.id)}
-                  <button type="button" class="mini-btn${inPk ? ' is-selected' : ''}" data-pick-pk="${esc(it.id)}">PK</button>
-                  <button type="button" class="mini-btn" data-open-detail="${esc(it.id)}">${IS_ZH ? '评' : 'Info'}${cCount ? ` (${cCount})` : ''}</button>
-                </div>
-              </td>
-            </tr>`;
+            <g class="scatter-dot" data-open-hw="${esc(hw.id)}">
+              <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="6" fill="${fill}" stroke="var(--bg-surface)" stroke-width="2">
+                <title>${esc(hw.name)}: ${b.tok} tok/s @ $${hw.priceUsd}</title>
+              </circle>
+              <text x="${lx.toFixed(1)}" y="${(cy + 3.5).toFixed(1)}" text-anchor="${anchor}" font-family="var(--font-mono)" font-size="9.5" font-weight="600" fill="var(--ink-primary)">${esc(shortName(hw.name))}</text>
+            </g>`;
           })
-          .join('');
+          .join('')}
+      `;
+
+      scatterSvgEl.innerHTML = svgContent;
+      if (scatterCapEl) {
+        scatterCapEl.textContent = IS_ZH
+          ? `越靠左上角性价比越高（点击圆点看完整评测卡 · 实心绿=实测，铜色=估算）`
+          : `Top-left = highest tok/s per dollar (Click any dot for full review sheet · Emerald=Measured, Copper=Est.)`;
       }
     }
+  }
 
-    if (lbMobile) {
-      if (!list.length) {
-        lbMobile.innerHTML = `<div class="lb-mcard" style="text-align:center;color:var(--ink-muted);">${IS_ZH ? '没有匹配项' : 'No matches'}</div>`;
-      } else {
-        lbMobile.innerHTML = list
-          .map((it, idx) => {
-            const sub = IS_ZH ? it.subZh : it.subEn;
-            const price = IS_ZH ? it.priceLabelZh : it.priceLabelEn;
-            const fitTag = IS_ZH ? it.fitTagZh : it.fitTagEn;
-            const cCount = STATE.commentCounts[it.id] || 0;
-            const inPk = STATE.pkA === it.id || STATE.pkB === it.id;
+  if (wlTabsEl) {
+    wlTabsEl.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-wl]');
+      if (!b) return;
+      STATE.workloadId = b.dataset.wl;
+      renderCharts();
+    });
+  }
 
-            return `
-            <article class="lb-mcard">
-              <div class="lb-mcard-head">
-                <button type="button" class="lb-item-btn" data-open-detail="${esc(it.id)}">
-                  <span class="mono" style="font-size:0.74rem;color:var(--accent-copper);">#${String(idx + 1).padStart(2, '0')} · ${esc(CAT_LABELS[it.category] || it.category)}</span>
-                  <span class="lb-item-name">${esc(it.name)}</span>
-                  <span class="lb-item-sub">${esc(sub)}</span>
-                </button>
-                <div style="text-align:right;flex-shrink:0;">
-                  <span class="score-pill">${it.score}</span>
-                  <span class="score-sub">${IS_ZH ? '性价比' : 'Val'} ${it.valueScore}</span>
-                </div>
-              </div>
-              <div class="lb-mcard-specs">
-                <div><span class="spec-item-label">${IS_ZH ? '参考价' : 'Price'}</span><span class="lb-spec-main">${esc(price)}</span></div>
-                <div><span class="spec-item-label">${IS_ZH ? '内存 / 显存' : 'Memory'}</span><span class="lb-spec-main">${esc(it.memoryLabel)}</span></div>
-                <div><span class="spec-item-label">${IS_ZH ? '带宽 / 算力' : 'Bandwidth'}</span><span class="lb-spec-sub" style="margin:0;color:var(--ink-primary);">${it.bandwidthGbs ? `${it.bandwidthGbs} GB/s` : esc(it.computeSpec)}</span></div>
-                <div><span class="spec-item-label">${IS_ZH ? '人话定位' : 'Best For'}</span><span style="font-size:0.8rem;color:var(--ink-secondary);">${esc(fitTag)}</span></div>
-              </div>
-              <div class="lb-mcard-foot">
-                ${renderVoteButtons(it.id)}
-                <div class="row-actions">
-                  <button type="button" class="mini-btn${inPk ? ' is-selected' : ''}" data-pick-pk="${esc(it.id)}">PK</button>
-                  <button type="button" class="mini-btn" data-open-detail="${esc(it.id)}">${IS_ZH ? '详情与评论' : 'Details'}${cCount ? ` (${cCount})` : ''}</button>
-                </div>
-              </div>
-            </article>`;
-          })
-          .join('');
-      }
+  /* ---------- 2. Render Separated Category Benchmark Databases ---------- */
+  const dbTabsEl = document.getElementById('db-tabs');
+  const dbSearchEl = document.getElementById('db-search');
+  const dbSortEl = document.getElementById('db-sort');
+  const dbContainer = document.getElementById('db-table-container');
+
+  function renderDatabase() {
+    if (!dbContainer) return;
+    const q = STATE.search.trim().toLowerCase();
+
+    if (dbSortEl) {
+      dbSortEl.style.display = STATE.tableTab === 'compute' ? '' : 'none';
     }
+
+    if (STATE.tableTab === 'compute') {
+      let list = COMPUTE.filter((hw) => {
+        if (!q) return true;
+        return `${hw.name} ${hw.config} ${hw.runtime} ${hw.verdictZh} ${hw.verdictEn}`.toLowerCase().includes(q);
+      });
+
+      list = list.slice().sort((a, b) => {
+        if (STATE.computeSort === 'qwen32') return (b.benchmarks.qwen3_32b?.tok || 0) - (a.benchmarks.qwen3_32b?.tok || 0);
+        if (STATE.computeSort === 'bw') return b.bandwidthGbs - a.bandwidthGbs;
+        if (STATE.computeSort === 'mem') return b.memoryGb - a.memoryGb;
+        if (STATE.computeSort === 'price') return (a.isCloud ? 99999 : a.priceUsd) - (b.isCloud ? 99999 : b.priceUsd);
+        if (STATE.computeSort === 'votes') {
+          const va = getVotes(a.id);
+          const vb = getVotes(b.id);
+          return vb.up - vb.down - (va.up - va.down);
+        }
+        return (b.benchmarks.qwen4_35b_a3b?.tok || 0) - (a.benchmarks.qwen4_35b_a3b?.tok || 0);
+      });
+
+      const ths = IS_ZH
+        ? ['硬件型号', '2026-12 参考价', '显存 / 带宽', 'Qwen4-35B (MoE)', 'Qwen3-32B (稠密)', '综合分', '社区投票 / 详情']
+        : ['Hardware', 'Dec 2026 Price', 'Memory & BW', 'Qwen4-35B MoE', 'Qwen3-32B Dense', 'Rating', 'Vote / Review'];
+
+      const rowsHtml = list
+        .map((hw) => {
+          const q4 = hw.benchmarks.qwen4_35b_a3b;
+          const q32 = hw.benchmarks.qwen3_32b;
+          const inPk = STATE.pkA === hw.id || STATE.pkB === hw.id;
+          const cCnt = STATE.commentCounts[hw.id] || 0;
+          return `
+          <tr>
+            <td>
+              <button type="button" class="lb-item-btn" data-open-hw="${esc(hw.id)}">
+                <span class="lb-item-name">${esc(hw.name)}</span>
+                <span class="lb-item-sub">${esc(IS_ZH ? hw.formFactorZh : hw.formFactorEn)} · ${esc(hw.runtime)}</span>
+              </button>
+            </td>
+            <td>
+              <span class="lb-spec-main">${esc(IS_ZH ? hw.priceZh : hw.priceEn)}</span>
+              <span class="lb-spec-sub">${esc(IS_ZH ? hw.priceNoteZh : hw.priceNoteEn)}</span>
+            </td>
+            <td>
+              <span class="lb-spec-main">${hw.memoryGb} GB</span>
+              <span class="lb-spec-sub">${hw.bandwidthGbs.toLocaleString()} GB/s · ${hw.powerW}W</span>
+            </td>
+            <td>
+              <span class="lb-spec-main">${q4.tok ? `${q4.tok.toFixed(1)} t/s` : 'OOM'}</span>
+              <span class="lb-spec-sub">${provBadge(q4.type)}</span>
+            </td>
+            <td>
+              <span class="lb-spec-main">${q32.tok ? `${q32.tok.toFixed(1)} t/s` : 'OOM'}</span>
+              <span class="lb-spec-sub">${provBadge(q32.type)}</span>
+            </td>
+            <td>
+              <span class="score-pill">${overallRating(hw)}<span style="font-size:0.7rem;color:var(--ink-muted);font-weight:400;">/10</span></span>
+            </td>
+            <td>
+              <div class="row-actions">
+                ${renderVoteHtml(hw.id)}
+                <button type="button" class="mini-btn${inPk ? ' is-selected' : ''}" data-pick-pk="${esc(hw.id)}">PK</button>
+                <button type="button" class="mini-btn" data-open-hw="${esc(hw.id)}">${IS_ZH ? '评测' : 'Review'}${cCnt ? ` (${cCnt})` : ''}</button>
+              </div>
+            </td>
+          </tr>`;
+        })
+        .join('');
+
+      const mobileHtml = list
+        .map((hw) => {
+          const q4 = hw.benchmarks.qwen4_35b_a3b;
+          const q32 = hw.benchmarks.qwen3_32b;
+          const cCnt = STATE.commentCounts[hw.id] || 0;
+          return `
+          <article class="lb-mcard">
+            <div class="lb-mcard-head">
+              <button type="button" class="lb-item-btn" data-open-hw="${esc(hw.id)}">
+                <span class="lb-item-name">${esc(hw.name)}</span>
+                <span class="lb-item-sub">${esc(hw.config)} · ${esc(hw.bandwidthGbs.toLocaleString())} GB/s</span>
+              </button>
+              <span class="score-pill">${overallRating(hw)}/10</span>
+            </div>
+            <div class="lb-mcard-specs">
+              <div><span class="spec-item-label">${IS_ZH ? '2026-12 参考价' : 'Price'}</span><span class="lb-spec-main">${esc(IS_ZH ? hw.priceZh : hw.priceEn)}</span></div>
+              <div><span class="spec-item-label">Qwen4-35B</span><span class="lb-spec-main">${q4.tok ? `${q4.tok.toFixed(1)} t/s` : 'OOM'} ${provBadge(q4.type)}</span></div>
+              <div><span class="spec-item-label">Qwen3-32B</span><span class="lb-spec-main">${q32.tok ? `${q32.tok.toFixed(1)} t/s` : 'OOM'} ${provBadge(q32.type)}</span></div>
+              <div><span class="spec-item-label">${IS_ZH ? '功耗' : 'TDP'}</span><span class="lb-spec-main">${hw.powerW}W</span></div>
+            </div>
+            <div class="lb-mcard-foot">
+              ${renderVoteHtml(hw.id)}
+              <div class="row-actions">
+                <button type="button" class="mini-btn" data-pick-pk="${esc(hw.id)}">PK</button>
+                <button type="button" class="mini-btn" data-open-hw="${esc(hw.id)}">${IS_ZH ? '完整评测' : 'Full Review'}${cCnt ? ` (${cCnt})` : ''}</button>
+              </div>
+            </div>
+          </article>`;
+        })
+        .join('');
+
+      dbContainer.innerHTML = `
+        <div class="lb-table-wrap"><table class="lb-table"><thead><tr>${ths.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rowsHtml}</tbody></table></div>
+        <div class="lb-mobile-list">${mobileHtml}</div>`;
+      return;
+    }
+
+    if (STATE.tableTab === 'models') {
+      const list = MODELS.filter((m) => !q || `${m.name} ${m.org} ${m.archZh} ${m.archEn} ${m.highlightZh} ${m.highlightEn}`.toLowerCase().includes(q));
+      const ths = IS_ZH
+        ? ['模型名称 / 发布时间', '架构与激活参数', 'Q4 显存门槛', '开源协议', '实测亮点与推荐场景', '投票']
+        : ['Model / Released', 'Architecture & Active', 'Q4 VRAM', 'License', 'Verified Notes & Best Fit', 'Vote'];
+
+      const rowsHtml = list
+        .map(
+          (m) => `
+          <tr>
+            <td>
+              <a class="lb-item-name" href="${esc(m.sourceUrl)}" target="_blank" rel="noopener noreferrer">${esc(m.name)} ↗</a>
+              <span class="lb-item-sub">${esc(m.org)} · ${esc(m.released)}</span>
+            </td>
+            <td><span class="lb-spec-main" style="white-space:normal;">${esc(IS_ZH ? m.archZh : m.archEn)}</span></td>
+            <td><span class="lb-spec-main" style="white-space:normal;">${esc(m.vramQ4)}</span></td>
+            <td><span class="status-tag is-active">${esc(m.license)}</span></td>
+            <td>
+              <span style="display:block;font-size:0.84rem;color:var(--ink-secondary);line-height:1.5;max-width:40ch;">${esc(IS_ZH ? m.highlightZh : m.highlightEn)}</span>
+              <span class="mono" style="display:block;margin-top:0.25rem;font-size:0.72rem;color:var(--accent-copper);">${esc(m.cmd)}</span>
+            </td>
+            <td>${renderVoteHtml(m.id)}</td>
+          </tr>`
+        )
+        .join('');
+
+      const mobileHtml = list
+        .map(
+          (m) => `
+          <article class="lb-mcard">
+            <div class="lb-mcard-head">
+              <div>
+                <a class="lb-item-name" href="${esc(m.sourceUrl)}" target="_blank" rel="noopener noreferrer">${esc(m.name)} ↗</a>
+                <span class="lb-item-sub">${esc(m.org)} · ${esc(m.released)}</span>
+              </div>
+              <span class="status-tag is-active">${esc(m.license)}</span>
+            </div>
+            <div class="lb-mcard-specs">
+              <div><span class="spec-item-label">${IS_ZH ? '架构' : 'Arch'}</span><span style="font-size:0.8rem;">${esc(IS_ZH ? m.archZh : m.archEn)}</span></div>
+              <div><span class="spec-item-label">Q4 VRAM</span><span class="mono" style="font-size:0.8rem;">${esc(m.vramQ4)}</span></div>
+            </div>
+            <p style="margin:0;font-size:0.84rem;color:var(--ink-secondary);line-height:1.55;">${esc(IS_ZH ? m.highlightZh : m.highlightEn)}</p>
+            <div class="lb-mcard-foot">
+              <span class="mono" style="font-size:0.72rem;color:var(--accent-copper);">${esc(m.cmd)}</span>
+              ${renderVoteHtml(m.id)}
+            </div>
+          </article>`
+        )
+        .join('');
+
+      dbContainer.innerHTML = `
+        <div class="lb-table-wrap"><table class="lb-table"><thead><tr>${ths.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rowsHtml}</tbody></table></div>
+        <div class="lb-mobile-list">${mobileHtml}</div>`;
+      return;
+    }
+
+    // Edge & Maker Kits Table
+    const list = EDGE.filter((e) => !q || `${e.name} ${e.origin} ${e.bestForZh} ${e.bestForEn}`.toLowerCase().includes(q));
+    const ths = IS_ZH
+      ? ['开发板 / 套件', '参考价格', '内存与接口', 'AI 算力 / 功耗', '最适合怎么玩', '投票']
+      : ['Board / Kit', 'Ref Price', 'Memory', 'AI TOPS / Power', 'Best Local Use Case', 'Vote'];
+
+    const rowsHtml = list
+      .map(
+        (e) => `
+        <tr>
+          <td>
+            <a class="lb-item-name" href="${esc(e.sourceUrl)}"${e.sourceUrl.startsWith('http') ? ' target="_blank" rel="noopener noreferrer"' : ''}>${esc(e.name)} ↗</a>
+            <span class="lb-item-sub">${esc(e.origin)}</span>
+          </td>
+          <td><span class="lb-spec-main">${esc(IS_ZH ? e.priceZh : e.priceEn)}</span></td>
+          <td><span class="lb-spec-main" style="white-space:normal;">${esc(e.memorySpecs)}</span></td>
+          <td><span class="lb-spec-sub" style="margin:0;color:var(--ink-primary);white-space:normal;">${esc(e.aiSpec)}</span></td>
+          <td><span style="font-size:0.84rem;color:var(--ink-secondary);display:block;max-width:36ch;line-height:1.5;">${esc(IS_ZH ? e.bestForZh : e.bestForEn)}</span></td>
+          <td>${renderVoteHtml(e.id)}</td>
+        </tr>`
+      )
+      .join('');
+
+    const mobileHtml = list
+      .map(
+        (e) => `
+        <article class="lb-mcard">
+          <div class="lb-mcard-head">
+            <div>
+              <a class="lb-item-name" href="${esc(e.sourceUrl)}"${e.sourceUrl.startsWith('http') ? ' target="_blank" rel="noopener noreferrer"' : ''}>${esc(e.name)} ↗</a>
+              <span class="lb-item-sub">${esc(e.origin)}</span>
+            </div>
+            <span class="lb-spec-main">${esc(IS_ZH ? e.priceZh : e.priceEn)}</span>
+          </div>
+          <div class="lb-mcard-specs">
+            <div><span class="spec-item-label">${IS_ZH ? '内存' : 'Memory'}</span><span style="font-size:0.8rem;">${esc(e.memorySpecs)}</span></div>
+            <div><span class="spec-item-label">${IS_ZH ? '算力/功耗' : 'AI/Power'}</span><span style="font-size:0.8rem;">${esc(e.aiSpec)}</span></div>
+          </div>
+          <p style="margin:0;font-size:0.84rem;color:var(--ink-secondary);line-height:1.55;">${esc(IS_ZH ? e.bestForZh : e.bestForEn)}</p>
+          <div class="lb-mcard-foot">${renderVoteHtml(e.id)}</div>
+        </article>`
+      )
+      .join('');
+
+    dbContainer.innerHTML = `
+      <div class="lb-table-wrap"><table class="lb-table"><thead><tr>${ths.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rowsHtml}</tbody></table></div>
+      <div class="lb-mobile-list">${mobileHtml}</div>`;
   }
 
-  if (lbTabsEl) {
-    lbTabsEl.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-lb-cat]');
-      if (!btn) return;
-      STATE.category = btn.dataset.lbCat;
-      lbTabsEl.querySelectorAll('[data-lb-cat]').forEach((b) => b.classList.toggle('is-active', b === btn));
-      renderLeaderboard();
+  if (dbTabsEl) {
+    dbTabsEl.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-db-tab]');
+      if (!b) return;
+      STATE.tableTab = b.dataset.dbTab;
+      dbTabsEl.querySelectorAll('[data-db-tab]').forEach((x) => x.classList.toggle('is-active', x === b));
+      renderDatabase();
     });
   }
+  if (dbSearchEl) dbSearchEl.addEventListener('input', () => { STATE.search = dbSearchEl.value; renderDatabase(); });
+  if (dbSortEl) dbSortEl.addEventListener('change', () => { STATE.computeSort = dbSortEl.value; renderDatabase(); });
 
-  if (lbSearchEl) {
-    lbSearchEl.addEventListener('input', () => {
-      STATE.search = lbSearchEl.value;
-      renderLeaderboard();
-    });
-  }
-
-  if (lbSortEl) {
-    lbSortEl.addEventListener('change', () => {
-      STATE.sortBy = lbSortEl.value;
-      renderLeaderboard();
-    });
-  }
-
-  /* ---------- 3. Side-by-Side PK Compare ---------- */
+  /* ---------- 3. Head-to-Head Hardware PK Comparator ---------- */
   const pkSelectA = document.getElementById('pk-select-a');
   const pkSelectB = document.getElementById('pk-select-b');
   const pkGrid = document.getElementById('pk-grid');
@@ -481,128 +595,120 @@
   const pkCopyBtn = document.getElementById('pk-copy-x');
   const pkPresetsEl = document.getElementById('pk-presets');
 
-  function renderPk() {
-    const a = ITEM_BY_ID.get(STATE.pkA) || ITEMS[0];
-    const b = ITEM_BY_ID.get(STATE.pkB) || ITEMS[1];
-    if (!a || !b || !pkGrid) return;
+  function renderRatingsGrid(hw) {
+    const r = hw.ratings;
+    const labels = IS_ZH
+      ? [['生成速度', r.speed], ['内存容量', r.capacity], ['静音能效', r.efficiency], ['软件生态', r.ecosystem]]
+      : [['Speed', r.speed], ['Capacity', r.capacity], ['Efficiency', r.efficiency], ['Ecosystem', r.ecosystem]];
+    return `
+      <div class="meter-grid">
+        ${labels
+          .map(
+            ([k, v]) => `
+          <div class="meter-row">
+            <div class="meter-head"><span>${k}</span><strong>${v.toFixed(1)} / 10</strong></div>
+            <div class="meter-bar"><span style="width:${Math.round(v * 10)}%"></span></div>
+          </div>`
+          )
+          .join('')}
+      </div>`;
+  }
 
+  function renderPk() {
+    const a = COMPUTE_MAP.get(STATE.pkA) || COMPUTE[0];
+    const b = COMPUTE_MAP.get(STATE.pkB) || COMPUTE[1];
+    if (!a || !b || !pkGrid) return;
     if (pkSelectA) pkSelectA.value = a.id;
     if (pkSelectB) pkSelectB.value = b.id;
 
     if (pkPresetsEl) {
       pkPresetsEl.querySelectorAll('[data-pk-preset]').forEach((btn) => {
-        const match = btn.dataset.a === a.id && btn.dataset.b === b.id;
-        btn.classList.toggle('is-active', match);
+        btn.classList.toggle('is-active', btn.dataset.a === a.id && btn.dataset.b === b.id);
       });
     }
 
-    const qwenMoE = MODELS[0];
-    const qwen32 = MODELS[1];
-
-    const colHtml = (it, other) => {
-      const estMoE = estimateTokPerSec(it, qwenMoE);
-      const est32 = estimateTokPerSec(it, qwen32);
-      const price = IS_ZH ? it.priceLabelZh : it.priceLabelEn;
-      const verdict = IS_ZH ? it.verdictZh : it.verdictEn;
-      const pros = IS_ZH ? it.prosZh : it.prosEn;
-
-      const scoreWin = it.score > other.score;
-      const valWin = it.valueScore > other.valueScore;
-      const bwWin = (it.bandwidthGbs || 0) > (other.bandwidthGbs || 0) && it.bandwidthGbs > 0;
-
+    const col = (hw, other) => {
+      const q4 = hw.benchmarks.qwen4_35b_a3b;
+      const q32 = hw.benchmarks.qwen3_32b;
+      const oq4 = other.benchmarks.qwen4_35b_a3b;
+      const oq32 = other.benchmarks.qwen3_32b;
       return `
       <div class="pk-col">
-        <span class="lb-cat-chip">${esc(CAT_LABELS[it.category] || it.category)}</span>
-        <h3 class="pk-col-title" style="margin-top:0.5rem;">${esc(it.name)}</h3>
-        <p class="pk-col-sub">${esc(IS_ZH ? it.subZh : it.subEn)}</p>
+        <div style="display:flex;align-items:baseline;justify-content:space-between;gap:0.75rem;">
+          <h3 class="pk-col-title">${esc(hw.name)}</h3>
+          <span class="score-pill">${overallRating(hw)}/10</span>
+        </div>
+        <p class="pk-col-sub">${esc(hw.config)} · ${esc(hw.bandwidthGbs.toLocaleString())} GB/s · ${hw.powerW}W</p>
         <div class="pk-metrics">
           <div class="pk-metric-box">
-            <span class="pk-metric-k">${IS_ZH ? '参考价格' : 'Price'}</span>
-            <span class="pk-metric-v">${esc(price)}</span>
+            <span class="pk-metric-k">${IS_ZH ? '2026-12 参考价' : 'Dec 2026 Price'}</span>
+            <span class="pk-metric-v">${esc(IS_ZH ? hw.priceZh : hw.priceEn)}</span>
           </div>
           <div class="pk-metric-box">
-            <span class="pk-metric-k">${IS_ZH ? '综合 / 性价比' : 'Score / Value'}</span>
-            <span class="pk-metric-v${scoreWin || valWin ? ' is-winner' : ''}">${it.score} / ${it.valueScore}</span>
+            <span class="pk-metric-k">Qwen4-35B (MoE)</span>
+            <span class="pk-metric-v${q4.tok > oq4.tok ? ' is-winner' : ''}">${q4.tok ? `${q4.tok.toFixed(1)} t/s` : 'OOM'} ${provBadge(q4.type)}</span>
           </div>
           <div class="pk-metric-box">
-            <span class="pk-metric-k">${IS_ZH ? '内存与带宽' : 'Memory & BW'}</span>
-            <span class="pk-metric-v${bwWin ? ' is-winner' : ''}">${esc(it.memoryLabel)}${it.bandwidthGbs ? ` · ${it.bandwidthGbs} GB/s` : ''}</span>
+            <span class="pk-metric-k">Qwen3-32B (Dense)</span>
+            <span class="pk-metric-v${q32.tok > oq32.tok ? ' is-winner' : ''}">${q32.tok ? `${q32.tok.toFixed(1)} t/s` : 'OOM'} ${provBadge(q32.type)}</span>
           </div>
           <div class="pk-metric-box">
-            <span class="pk-metric-k">${it.bandwidthGbs ? 'Qwen3 30B-MoE / 32B' : (IS_ZH ? '核心特性' : 'Core Spec')}</span>
-            <span class="pk-metric-v">${
-              it.bandwidthGbs
-                ? `${estMoE.tok ? `~${estMoE.tok}` : 'OOM'} / ${est32.tok ? `~${est32.tok}` : 'OOM'} tok/s`
-                : esc(it.computeSpec)
-            }</span>
+            <span class="pk-metric-k">gpt-oss-120b</span>
+            <span class="pk-metric-v">${hw.benchmarks.gpt_oss_120b.tok ? `${hw.benchmarks.gpt_oss_120b.tok.toFixed(1)} t/s` : 'OOM'} ${provBadge(hw.benchmarks.gpt_oss_120b.type)}</span>
           </div>
         </div>
-        <p class="pk-verdict-text">${esc(verdict)}</p>
-        <ul style="margin:0;padding-left:1.15rem;font-size:0.86rem;color:var(--ink-secondary);">
-          ${pros.map((p) => `<li style="margin-bottom:0.3rem;">${esc(p)}</li>`).join('')}
-        </ul>
+        ${renderRatingsGrid(hw)}
+        <p class="pk-verdict-text" style="margin-top:1rem;">${esc(IS_ZH ? hw.verdictZh : hw.verdictEn)}</p>
       </div>`;
     };
 
-    pkGrid.innerHTML = colHtml(a, b) + colHtml(b, a);
-
+    pkGrid.innerHTML = col(a, b) + col(b, a);
     if (pkSummaryEl) {
-      const winner = a.valueScore >= b.valueScore ? a : b;
       pkSummaryEl.textContent = IS_ZH
-        ? `性价比参考：${winner.name}（性价比 ${winner.valueScore} 分）· 点右侧按钮可一键复制发 X 对比文案`
-        : `Value edge: ${winner.name} (${winner.valueScore}/100 value) · Copy a ready-to-post X comparison summary`;
+        ? `${a.name} (${a.bandwidthGbs} GB/s) vs ${b.name} (${b.bandwidthGbs} GB/s) · 数据含实测/估算标注`
+        : `${a.name} (${a.bandwidthGbs} GB/s) vs ${b.name} (${b.bandwidthGbs} GB/s) · Measured & Est. clearly marked`;
     }
   }
 
   if (pkSelectA && pkSelectB) {
-    const opts = ITEMS.map((it) => `<option value="${esc(it.id)}">${esc(it.name)}</option>`).join('');
+    const opts = COMPUTE.map((hw) => `<option value="${esc(hw.id)}">${esc(hw.name)} (${esc(hw.config)})</option>`).join('');
     pkSelectA.innerHTML = opts;
     pkSelectB.innerHTML = opts;
-    pkSelectA.addEventListener('change', () => {
-      STATE.pkA = pkSelectA.value;
-      renderPk();
-      renderLeaderboard();
-    });
-    pkSelectB.addEventListener('change', () => {
-      STATE.pkB = pkSelectB.value;
-      renderPk();
-      renderLeaderboard();
-    });
+    pkSelectA.addEventListener('change', () => { STATE.pkA = pkSelectA.value; renderPk(); renderDatabase(); });
+    pkSelectB.addEventListener('change', () => { STATE.pkB = pkSelectB.value; renderPk(); renderDatabase(); });
   }
 
   if (pkPresetsEl) {
     pkPresetsEl.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-pk-preset]');
-      if (!btn) return;
-      STATE.pkA = btn.dataset.a;
-      STATE.pkB = btn.dataset.b;
+      const b = e.target.closest('[data-pk-preset]');
+      if (!b) return;
+      STATE.pkA = b.dataset.a;
+      STATE.pkB = b.dataset.b;
       renderPk();
-      renderLeaderboard();
+      renderDatabase();
     });
   }
 
   if (pkCopyBtn) {
     pkCopyBtn.addEventListener('click', async () => {
-      const a = ITEM_BY_ID.get(STATE.pkA);
-      const b = ITEM_BY_ID.get(STATE.pkB);
+      const a = COMPUTE_MAP.get(STATE.pkA);
+      const b = COMPUTE_MAP.get(STATE.pkB);
       if (!a || !b) return;
       const text = IS_ZH
-        ? `${a.name} (${a.priceLabelZh}, 评分 ${a.score}/性价比 ${a.valueScore}) vs ${b.name} (${b.priceLabelZh}, 评分 ${b.score}/性价比 ${b.valueScore}) — 本地跑 Qwen3 怎么选？完整对比与投票：https://agentpcb.com/#compare`
-        : `${a.name} (${a.priceLabelEn}, Score ${a.score} / Value ${a.valueScore}) vs ${b.name} (${b.priceLabelEn}, Score ${b.score} / Value ${b.valueScore}) — Local AI & Qwen3 comparison on https://agentpcb.com/en/#compare`;
+        ? `实测对比 ${a.name} (${a.priceZh}, ${a.bandwidthGbs}GB/s, Qwen4-35B ${a.benchmarks.qwen4_35b_a3b.tok} t/s) vs ${b.name} (${b.priceZh}, ${b.bandwidthGbs}GB/s, Qwen4-35B ${b.benchmarks.qwen4_35b_a3b.tok} t/s) — 完整天梯与来源：https://agentpcb.com/#compare`
+        : `Local LLM benchmark: ${a.name} (${a.priceEn}, ${a.bandwidthGbs}GB/s, Qwen4-35B ${a.benchmarks.qwen4_35b_a3b.tok} tok/s) vs ${b.name} (${b.priceEn}, ${b.bandwidthGbs}GB/s, Qwen4-35B ${b.benchmarks.qwen4_35b_a3b.tok} tok/s) — Full charts: https://agentpcb.com/en/#compare`;
       const orig = pkCopyBtn.textContent;
       try {
         await navigator.clipboard.writeText(text);
         pkCopyBtn.textContent = IS_ZH ? '已复制 X 文案' : 'Copied for X';
       } catch (_) {}
-      setTimeout(() => {
-        pkCopyBtn.textContent = orig;
-      }, 1600);
+      setTimeout(() => { pkCopyBtn.textContent = orig; }, 1600);
     });
   }
 
-  /* ---------- 4. Detail Slide-Over Drawer + Per-Item Comments ---------- */
+  /* ---------- 4. Hardware Review Sheet Slide-Over Drawer ---------- */
   const drawerBackdrop = document.getElementById('detail-modal');
-  const drawerContent = document.getElementById('detail-drawer-body');
+  const drawerBody = document.getElementById('detail-drawer-body');
   const drawerCommentsList = document.getElementById('drawer-comments-list');
   const drawerCommentForm = document.getElementById('drawer-comment-form');
   const drawerCommentStatus = document.getElementById('drawer-comment-status');
@@ -610,11 +716,11 @@
 
   function renderCommentsHtml(comments) {
     if (!comments || !comments.length) {
-      return `<p style="font-size:0.88rem;color:var(--ink-muted);margin:0;">${IS_ZH ? '还没有人留言，欢迎分享你的实测体验或避坑建议。' : 'No notes yet. Share your real-world experience or benchmark!'}</p>`;
+      return `<p style="font-size:0.86rem;color:var(--ink-muted);margin:0;">${IS_ZH ? '暂无社区实测留言，欢迎贴出你的 llama-bench / MLX 实测速度。' : 'No community logs yet—share your llama-bench or MLX run below!'}</p>`;
     }
     return comments
       .map((c) => {
-        const targetItem = ITEM_BY_ID.get(c.item_id);
+        const target = ALL_BY_ID.get(c.item_id);
         const tagLabel = TAG_LABELS[c.tag] || c.tag;
         const tagCls = c.tag === 'warning' ? ' is-warning' : c.is_editorial ? ' is-editorial' : '';
         return `
@@ -622,9 +728,9 @@
           <div class="comment-head">
             <span class="comment-author">${esc(c.author)}</span>
             <div class="comment-badges">
-              ${targetItem ? `<span class="comment-tag">${esc(targetItem.name)}</span>` : ''}
+              ${target ? `<span class="comment-tag">${esc(target.name)}</span>` : ''}
               <span class="comment-tag${tagCls}">${c.is_editorial ? (IS_ZH ? '编辑注记 · ' : 'Editorial · ') : ''}${esc(tagLabel)}</span>
-              <span class="mono" style="font-size:0.7rem;color:var(--ink-muted);">${formatTime(c.created_at)}</span>
+              <span class="mono" style="font-size:0.7rem;color:var(--ink-muted);">${fmtTime(c.created_at)}</span>
             </div>
           </div>
           <p class="comment-body">${esc(c.body)}</p>
@@ -633,60 +739,59 @@
       .join('');
   }
 
-  async function openDetailDrawer(itemId) {
-    const it = ITEM_BY_ID.get(itemId);
-    if (!it || !drawerBackdrop || !drawerContent) return;
-    STATE.drawerItemId = itemId;
+  async function openHwDrawer(hwId) {
+    const hw = COMPUTE_MAP.get(hwId);
+    if (!hw || !drawerBackdrop || !drawerBody) return;
+    STATE.drawerHwId = hwId;
 
-    const price = IS_ZH ? it.priceLabelZh : it.priceLabelEn;
-    const verdict = IS_ZH ? it.verdictZh : it.verdictEn;
-    const pros = IS_ZH ? it.prosZh : it.prosEn;
-    const cons = IS_ZH ? it.consZh : it.consEn;
+    const benchRows = WORKLOADS.map((wl) => {
+      const b = hw.benchmarks[wl.id] || { tok: 0, type: 'oom', src: '' };
+      return `
+        <tr>
+          <td>${esc(IS_ZH ? wl.labelZh : wl.labelEn)}</td>
+          <td class="mono" style="font-weight:600;color:var(--ink-primary);">${b.tok ? `${b.tok.toFixed(1)} t/s` : 'OOM'}</td>
+          <td>${provBadge(b.type)}</td>
+          <td style="font-size:0.78rem;">${esc(b.src)}</td>
+        </tr>`;
+    }).join('');
 
-    drawerContent.innerHTML = `
+    drawerBody.innerHTML = `
       <div>
-        <span class="lb-cat-chip">${esc(CAT_LABELS[it.category] || it.category)} · ${esc(it.origin)}</span>
-        <h2 class="drawer-title">${esc(it.name)}</h2>
-        <p style="margin:0;color:var(--ink-muted);font-size:0.9rem;">${esc(IS_ZH ? it.subZh : it.subEn)}</p>
+        <span class="mono" style="font-size:0.74rem;color:var(--accent-copper);">${esc(IS_ZH ? hw.formFactorZh : hw.formFactorEn)} · ${esc(hw.runtime)}</span>
+        <h2 class="drawer-title">${esc(hw.name)}</h2>
+        <p style="margin:0;font-size:0.88rem;color:var(--ink-muted);">${esc(hw.config)} · ${hw.bandwidthGbs.toLocaleString()} GB/s · ${hw.powerW}W · ${esc(IS_ZH ? hw.priceZh : hw.priceEn)}</p>
       </div>
 
-      <div class="pk-metrics">
-        <div class="pk-metric-box"><span class="pk-metric-k">${IS_ZH ? '参考价' : 'Price'}</span><span class="pk-metric-v">${esc(price)}</span></div>
-        <div class="pk-metric-box"><span class="pk-metric-k">${IS_ZH ? '综合 / 性价比' : 'Score / Value'}</span><span class="pk-metric-v is-winner">${it.score} / ${it.valueScore}</span></div>
-        <div class="pk-metric-box"><span class="pk-metric-k">${IS_ZH ? '内存 / 显存' : 'Memory'}</span><span class="pk-metric-v">${esc(it.memoryLabel)}</span></div>
-        <div class="pk-metric-box"><span class="pk-metric-k">${IS_ZH ? '带宽 / 规格' : 'Bandwidth / Spec'}</span><span class="pk-metric-v">${it.bandwidthGbs ? `${it.bandwidthGbs} GB/s · ${esc(it.powerW)}` : esc(it.computeSpec)}</span></div>
-      </div>
+      ${renderRatingsGrid(hw)}
 
       <div class="callout" style="margin:0;">
-        <span class="callout-title">${IS_ZH ? '大白话评测结论' : 'Plain-English Verdict'}</span>
-        <p>${esc(verdict)}</p>
+        <span class="callout-title">${IS_ZH ? '综合实测结论' : 'Lab Verdict'} · ${overallRating(hw)} / 10</span>
+        <p>${esc(IS_ZH ? hw.verdictZh : hw.verdictEn)}</p>
       </div>
 
-      ${
-        it.ollamaCmd
-          ? `<div class="code-block" style="margin:0;">
-              <div class="code-block-head"><span>local quick start</span></div>
-              <pre><code>${esc(it.ollamaCmd)}</code></pre>
-            </div>`
-          : ''
-      }
+      <div class="table-wrap" style="margin:0;">
+        <table class="spec-table" style="font-size:0.82rem;">
+          <thead><tr><th>${IS_ZH ? '模型基准' : 'Workload'}</th><th>tok/s</th><th>${IS_ZH ? '口径' : 'Type'}</th><th>${IS_ZH ? '来源与备注' : 'Source'}</th></tr></thead>
+          <tbody>${benchRows}</tbody>
+        </table>
+      </div>
 
       <div class="pros-cons-grid">
         <div class="pc-box">
-          <h4>${IS_ZH ? '核心亮点' : 'Strengths'}</h4>
-          <ul>${pros.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
+          <h4>${IS_ZH ? '实测优势' : 'Pros'}</h4>
+          <ul>${(IS_ZH ? hw.prosZh : hw.prosEn).map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
         </div>
         <div class="pc-box is-cons">
-          <h4>${IS_ZH ? '注意与短板' : 'Trade-offs'}</h4>
-          <ul>${cons.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>
+          <h4>${IS_ZH ? '实测短板 / 避坑' : 'Cons / Caveats'}</h4>
+          <ul>${(IS_ZH ? hw.consZh : hw.consEn).map((c) => `<li>${esc(c)}</li>`).join('')}</ul>
         </div>
       </div>
 
-      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;padding-top:0.4rem;">
-        <div id="drawer-vote-slot">${renderVoteButtons(it.id)}</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;">
+        <div id="drawer-vote-slot">${renderVoteHtml(hw.id)}</div>
         <div style="display:flex;gap:0.5rem;">
-          <button type="button" class="mini-btn" data-pick-pk="${esc(it.id)}">${IS_ZH ? '加入两两 PK' : 'Add to PK'}</button>
-          ${it.officialUrl ? `<a class="mini-btn" href="${esc(it.officialUrl)}"${it.officialUrl.startsWith('http') ? ' target="_blank" rel="noopener noreferrer"' : ''}>${IS_ZH ? '官方资料 ↗' : 'Source ↗'}</a>` : ''}
+          <button type="button" class="mini-btn" data-pick-pk="${esc(hw.id)}">${IS_ZH ? '加入两两对比' : 'Compare'}</button>
+          <a class="mini-btn" href="${esc(hw.sourceUrl)}" target="_blank" rel="noopener noreferrer">${IS_ZH ? '原始来源 ↗' : 'Ref Source ↗'}</a>
         </div>
       </div>
     `;
@@ -695,39 +800,57 @@
     document.body.style.overflow = 'hidden';
 
     if (drawerCommentsList) {
-      drawerCommentsList.innerHTML = `<p style="font-size:0.85rem;color:var(--ink-muted);">${IS_ZH ? '正在加载评论...' : 'Loading comments...'}</p>`;
+      drawerCommentsList.innerHTML = `<p style="font-size:0.84rem;color:var(--ink-muted);">${IS_ZH ? '正在加载实测评论...' : 'Loading logs...'}</p>`;
       try {
-        const res = await fetch(`/api/comments?item_id=${encodeURIComponent(itemId)}&limit=20`);
+        const res = await fetch(`/api/comments?item_id=${encodeURIComponent(hwId)}&limit=20`);
         const json = await res.json();
         drawerCommentsList.innerHTML = renderCommentsHtml(json.comments || []);
       } catch (_) {
-        drawerCommentsList.innerHTML = renderCommentsHtml(STATE.recentComments.filter((c) => c.item_id === itemId));
+        drawerCommentsList.innerHTML = renderCommentsHtml(STATE.recentComments.filter((c) => c.item_id === hwId));
       }
     }
   }
 
-  function closeDetailDrawer() {
+  function closeHwDrawer() {
     if (!drawerBackdrop) return;
     drawerBackdrop.classList.remove('is-open');
     document.body.style.overflow = '';
-    STATE.drawerItemId = null;
+    STATE.drawerHwId = null;
   }
 
-  if (drawerCloseBtn) drawerCloseBtn.addEventListener('click', closeDetailDrawer);
+  if (drawerCloseBtn) drawerCloseBtn.addEventListener('click', closeHwDrawer);
   if (drawerBackdrop) {
-    drawerBackdrop.addEventListener('click', (e) => {
-      if (e.target === drawerBackdrop) closeDetailDrawer();
-    });
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && drawerBackdrop.classList.contains('is-open')) closeDetailDrawer();
-    });
+    drawerBackdrop.addEventListener('click', (e) => { if (e.target === drawerBackdrop) closeHwDrawer(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && drawerBackdrop.classList.contains('is-open')) closeHwDrawer(); });
   }
 
-  /* ---------- 5. Global Click Delegation (Votes, PK pick, Open Detail) ---------- */
+  /* ---------- 5. Global Click Delegation ---------- */
   document.addEventListener('click', async (e) => {
-    const detailBtn = e.target.closest('[data-open-detail]');
-    if (detailBtn) {
-      openDetailDrawer(detailBtn.dataset.openDetail);
+    const copyBtn = e.target.closest('[data-copy-text]');
+    if (copyBtn) {
+      const orig = copyBtn.textContent;
+      try {
+        await navigator.clipboard.writeText(copyBtn.dataset.copyText || '');
+        copyBtn.textContent = IS_ZH ? '已复制' : 'Copied';
+      } catch (_) {}
+      setTimeout(() => { copyBtn.textContent = orig; }, 1400);
+      return;
+    }
+
+    const hwBtn = e.target.closest('[data-open-hw]');
+    if (hwBtn) {
+      openHwDrawer(hwBtn.dataset.openHw);
+      return;
+    }
+
+    const reviewPk = e.target.closest('[data-jump-pk]');
+    if (reviewPk) {
+      STATE.pkA = reviewPk.dataset.a;
+      STATE.pkB = reviewPk.dataset.b;
+      renderPk();
+      renderDatabase();
+      const sec = document.getElementById('compare');
+      if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
 
@@ -739,12 +862,10 @@
         STATE.pkA = id;
       }
       renderPk();
-      renderLeaderboard();
-      const compareSec = document.getElementById('compare');
-      if (compareSec) {
-        closeDetailDrawer();
-        compareSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
+      renderDatabase();
+      closeHwDrawer();
+      const sec = document.getElementById('compare');
+      if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
 
@@ -763,18 +884,15 @@
           STATE.votes[itemId] = { up: json.up, down: json.down };
           if (json.user_vote) STATE.myVotes[itemId] = json.user_vote;
           else delete STATE.myVotes[itemId];
-          renderLeaderboard();
+          renderDatabase();
           const slot = document.getElementById('drawer-vote-slot');
-          if (slot && STATE.drawerItemId === itemId) {
-            slot.innerHTML = renderVoteButtons(itemId);
-          }
-          updateHeroCounters();
+          if (slot && STATE.drawerHwId === itemId) slot.innerHTML = renderVoteHtml(itemId);
         }
       } catch (_) {}
     }
   });
 
-  /* ---------- 6. Live Community Feed + Forms ---------- */
+  /* ---------- 6. Live Community Feed & Forms ---------- */
   const communityFeedEl = document.getElementById('community-feed');
   const communityItemSelect = document.getElementById('comment-item-select');
   const communityCommentForm = document.getElementById('community-comment-form');
@@ -784,45 +902,24 @@
 
   if (communityItemSelect) {
     communityItemSelect.innerHTML =
-      `<option value="general">${IS_ZH ? '综合讨论 / 选型求助' : 'General Discussion'}</option>` +
-      ITEMS.map((it) => `<option value="${esc(it.id)}">${esc(it.name)}</option>`).join('');
-  }
-
-  function renderCommunityFeed() {
-    if (!communityFeedEl) return;
-    communityFeedEl.innerHTML = renderCommentsHtml(STATE.recentComments);
-  }
-
-  function updateHeroCounters() {
-    const totalVotes = Object.values(STATE.votes).reduce((acc, v) => acc + (v.up || 0) + (v.down || 0), 0);
-    const totalComments = Object.values(STATE.commentCounts).reduce((acc, n) => acc + n, 0);
-    const elVotes = document.getElementById('kpi-votes');
-    const elComments = document.getElementById('kpi-comments');
-    if (elVotes) elVotes.textContent = String(totalVotes);
-    if (elComments) elComments.textContent = String(totalComments);
+      `<option value="general">${IS_ZH ? '综合讨论 / 数据纠错' : 'General / Data Correction'}</option>` +
+      [...COMPUTE, ...MODELS, ...EDGE].map((it) => `<option value="${esc(it.id)}">${esc(it.name)}</option>`).join('');
   }
 
   async function postComment(form, statusEl, forcedItemId) {
     const fd = new FormData(form);
     const item_id = forcedItemId || String(fd.get('item_id') || 'general');
     const author = String(fd.get('author') || '').trim();
-    const tag = String(fd.get('tag') || 'review');
+    const tag = String(fd.get('tag') || 'benchmark');
     const body = String(fd.get('body') || '').trim();
     const website = String(fd.get('website') || '');
-
     if (body.length < 3) {
       if (statusEl) {
-        statusEl.textContent = IS_ZH ? '请至少输入 3 个字再发布。' : 'Please write at least 3 characters.';
+        statusEl.textContent = IS_ZH ? '请至少输入 3 个字。' : 'Please write at least 3 characters.';
         statusEl.classList.add('is-error');
       }
       return;
     }
-
-    if (statusEl) {
-      statusEl.textContent = IS_ZH ? '正在提交...' : 'Posting...';
-      statusEl.classList.remove('is-error');
-    }
-
     try {
       const res = await fetch('/api/comments', {
         method: 'POST',
@@ -830,28 +927,24 @@
         body: JSON.stringify({ item_id, author, tag, body, website }),
       });
       const json = await res.json();
-      if (!res.ok || !json.ok) {
-        throw new Error(json.error || 'Failed');
-      }
+      if (!res.ok || !json.ok) throw new Error(json.error || 'Failed');
       form.reset();
       STATE.recentComments = [json.comment, ...STATE.recentComments].slice(0, 12);
       STATE.commentCounts[item_id] = json.item_count || (STATE.commentCounts[item_id] || 0) + 1;
-      renderCommunityFeed();
-      renderLeaderboard();
-      updateHeroCounters();
-
+      if (communityFeedEl) communityFeedEl.innerHTML = renderCommentsHtml(STATE.recentComments);
+      renderDatabase();
       if (forcedItemId && drawerCommentsList) {
         const resList = await fetch(`/api/comments?item_id=${encodeURIComponent(forcedItemId)}&limit=20`);
-        const listJson = await resList.json();
-        drawerCommentsList.innerHTML = renderCommentsHtml(listJson.comments || []);
+        const lj = await resList.json();
+        drawerCommentsList.innerHTML = renderCommentsHtml(lj.comments || []);
       }
-
       if (statusEl) {
-        statusEl.textContent = IS_ZH ? '发布成功，已实时同步到榜单评论区。' : 'Posted live!';
+        statusEl.classList.remove('is-error');
+        statusEl.textContent = IS_ZH ? '已发布并实时写入数据库。' : 'Posted live!';
       }
     } catch (err) {
       if (statusEl) {
-        statusEl.textContent = err.message || (IS_ZH ? '发布失败，请稍后重试。' : 'Failed to post.');
+        statusEl.textContent = err.message || 'Error';
         statusEl.classList.add('is-error');
       }
     }
@@ -863,16 +956,12 @@
       postComment(communityCommentForm, communityCommentStatus, null);
     });
   }
-
   if (drawerCommentForm) {
     drawerCommentForm.addEventListener('submit', (e) => {
       e.preventDefault();
-      if (STATE.drawerItemId) {
-        postComment(drawerCommentForm, drawerCommentStatus, STATE.drawerItemId);
-      }
+      if (STATE.drawerHwId) postComment(drawerCommentForm, drawerCommentStatus, STATE.drawerHwId);
     });
   }
-
   if (submissionForm) {
     submissionForm.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -883,16 +972,9 @@
         price: String(fd.get('price') || '').trim(),
         url: String(fd.get('url') || '').trim(),
         note: String(fd.get('note') || '').trim(),
-        author: String(fd.get('author') || '').trim(),
         website: String(fd.get('website') || ''),
       };
-      if (payload.name.length < 2) {
-        if (submissionStatus) {
-          submissionStatus.textContent = IS_ZH ? '请填写硬件、模型或项目名称。' : 'Please enter a name.';
-          submissionStatus.classList.add('is-error');
-        }
-        return;
-      }
+      if (payload.name.length < 2) return;
       try {
         const res = await fetch('/api/submissions', {
           method: 'POST',
@@ -906,21 +988,21 @@
         if (submissionStatus) {
           submissionStatus.classList.remove('is-error');
           submissionStatus.textContent = IS_ZH
-            ? `已收到提交（累计 ${STATE.submissionCount} 条社区提议），审核后将加入榜单！`
-            : `Received (${STATE.submissionCount} community submissions). Thank you!`;
+            ? `已收到实测/纠错提交（累计 ${STATE.submissionCount} 条），核实后会更新到天梯表！`
+            : `Received (${STATE.submissionCount} submissions). We will verify and add it to the charts!`;
         }
       } catch (err) {
         if (submissionStatus) {
-          submissionStatus.textContent = err.message || (IS_ZH ? '提交失败，请重试。' : 'Submission failed.');
+          submissionStatus.textContent = err.message || 'Error';
           submissionStatus.classList.add('is-error');
         }
       }
     });
   }
 
-  /* ---------- Initial Hydration ---------- */
-  renderMatcher();
-  renderLeaderboard();
+  /* ---------- Initial Render + Hydrate SQLite State ---------- */
+  renderCharts();
+  renderDatabase();
   renderPk();
 
   fetch('/api/summary')
@@ -932,11 +1014,10 @@
       STATE.commentCounts = json.comment_counts || {};
       STATE.recentComments = json.recent_comments || [];
       STATE.submissionCount = json.submission_count || 0;
-      renderLeaderboard();
-      renderCommunityFeed();
-      updateHeroCounters();
+      renderDatabase();
+      if (communityFeedEl) communityFeedEl.innerHTML = renderCommentsHtml(STATE.recentComments);
     })
     .catch(() => {
-      renderCommunityFeed();
+      if (communityFeedEl) communityFeedEl.innerHTML = renderCommentsHtml(STATE.recentComments);
     });
 })();

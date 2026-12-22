@@ -3,47 +3,33 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { LOCALES, PAGES } from '../src/content/site-data.mjs';
-import { INDEX_ITEMS, MATCHER_MODELS, PK_PRESETS } from '../src/content/index-data.mjs';
+import {
+  DATA_UPDATED,
+  BENCH_WORKLOADS,
+  COMPUTE_HARDWARE,
+  OPEN_MODELS,
+  EDGE_HARDWARE,
+  EDITORIAL_REVIEWS,
+  PK_PRESETS,
+} from '../src/content/bench-data.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const DIST = path.join(ROOT, 'dist');
 const SITE_ORIGIN = 'https://agentpcb.com';
 
-function ensureDir(dir) {
-  fs.mkdirSync(dir, { recursive: true });
-}
-
-function escapeAttr(str) {
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/"/g, '&quot;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-}
-
-function escapeHtml(str) {
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-}
-
-function hashContent(content) {
-  return crypto.createHash('sha256').update(content).digest('hex').slice(0, 8);
-}
+function ensureDir(dir) { fs.mkdirSync(dir, { recursive: true }); }
+function escapeAttr(str) { return String(str).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function escapeHtml(str) { return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function hashContent(c) { return crypto.createHash('sha256').update(c).digest('hex').slice(0, 8); }
 
 function copyDir(src, dest) {
   if (!fs.existsSync(src)) return;
   ensureDir(dest);
-  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
-    const s = path.join(src, entry.name);
-    const d = path.join(dest, entry.name);
-    if (entry.isDirectory()) {
-      copyDir(s, d);
-    } else {
-      fs.copyFileSync(s, d);
-    }
+  for (const e of fs.readdirSync(src, { withFileTypes: true })) {
+    const s = path.join(src, e.name);
+    const d = path.join(dest, e.name);
+    e.isDirectory() ? copyDir(s, d) : fs.copyFileSync(s, d);
   }
 }
 
@@ -61,17 +47,13 @@ function renderHeader(locale, currentUrl, altUrl) {
   const homeHref = locale.prefix ? `${locale.prefix}/` : '/';
   const navItems = locale.nav
     .map((item) => {
-      const isCurrent =
-        !item.match.includes('#') &&
-        (currentUrl === item.href || (item.match !== '/' && currentUrl.startsWith(item.match)));
+      const isCurrent = !item.match.includes('#') && (currentUrl === item.href || (item.match !== '/' && currentUrl.startsWith(item.match)));
       return `<a class="nav-link" href="${item.href}"${isCurrent ? ' aria-current="page"' : ''}>${escapeHtml(item.label)}</a>`;
     })
     .join('');
 
   const mobileNavItems = locale.nav
-    .map((item) => {
-      return `<li><a href="${item.href}"><span>${escapeHtml(item.label)}</span><span class="mono" aria-hidden="true">→</span></a></li>`;
-    })
+    .map((item) => `<li><a href="${item.href}"><span>${escapeHtml(item.label)}</span><span class="mono" aria-hidden="true">→</span></a></li>`)
     .join('');
 
   return `
@@ -79,30 +61,19 @@ function renderHeader(locale, currentUrl, altUrl) {
     <div class="container header-inner">
       <a class="brand" href="${homeHref}" aria-label="${escapeAttr(locale.siteName)}">
         <img class="brand-mark" src="/mark.svg" alt="" width="28" height="28">
-        <span>${escapeHtml(locale.siteName)}</span>
+        <span>${escapeHtml(locale.siteName)} <span class="mono" style="font-size:0.72rem;font-weight:500;color:var(--accent-copper);margin-left:0.2rem;">LAB</span></span>
       </a>
-
-      <nav class="nav-links" aria-label="${escapeAttr(locale.ui.menuLabel)}">
-        ${navItems}
-      </nav>
-
+      <nav class="nav-links" aria-label="${escapeAttr(locale.ui.menuLabel)}">${navItems}</nav>
       <div class="header-actions">
         <a class="util-btn" href="${altUrl}" hreflang="${locale.altLang}" title="Switch language">${escapeHtml(locale.altLabel)}</a>
         <a class="util-btn util-btn-icon" href="https://github.com/agentpcb/agentpcb" target="_blank" rel="noopener noreferrer" aria-label="${escapeAttr(locale.ui.githubLabel)}">${ICONS.github}</a>
-        <button type="button" class="util-btn util-btn-icon" data-theme-toggle aria-label="${escapeAttr(locale.ui.toggleTheme)}" aria-pressed="false">
-          ${ICONS.sun}${ICONS.moon}
-        </button>
-        <button type="button" id="mobile-menu-toggle" class="util-btn util-btn-icon menu-toggle" aria-label="${escapeAttr(locale.ui.menuLabel)}" aria-expanded="false" aria-controls="mobile-drawer">
-          ${ICONS.menu}
-        </button>
+        <button type="button" class="util-btn util-btn-icon" data-theme-toggle aria-label="${escapeAttr(locale.ui.toggleTheme)}" aria-pressed="false">${ICONS.sun}${ICONS.moon}</button>
+        <button type="button" id="mobile-menu-toggle" class="util-btn util-btn-icon menu-toggle" aria-label="${escapeAttr(locale.ui.menuLabel)}" aria-expanded="false" aria-controls="mobile-drawer">${ICONS.menu}</button>
       </div>
     </div>
   </header>
-
   <div id="mobile-drawer" class="mobile-drawer" role="dialog" aria-label="${escapeAttr(locale.ui.menuLabel)}">
-    <ul class="mobile-nav-list">
-      ${mobileNavItems}
-    </ul>
+    <ul class="mobile-nav-list">${mobileNavItems}</ul>
     <div class="mobile-drawer-meta">
       <a class="util-btn" href="${altUrl}" hreflang="${locale.altLang}">${escapeHtml(locale.altLabel)}</a>
       <a class="util-btn" href="https://github.com/agentpcb/agentpcb" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
@@ -117,14 +88,7 @@ function renderFooter(locale) {
       (col) => `
       <div class="footer-col">
         <h4>${escapeHtml(col.title)}</h4>
-        <ul>
-          ${col.links
-            .map(
-              (l) =>
-                `<li><a href="${l.href}"${l.external ? ' target="_blank" rel="noopener noreferrer"' : ''}>${escapeHtml(l.label)}${l.external ? ' ↗' : ''}</a></li>`
-            )
-            .join('')}
-        </ul>
+        <ul>${col.links.map((l) => `<li><a href="${l.href}"${l.external ? ' target="_blank" rel="noopener noreferrer"' : ''}>${escapeHtml(l.label)}${l.external ? ' ↗' : ''}</a></li>`).join('')}</ul>
       </div>`
     )
     .join('');
@@ -136,16 +100,14 @@ function renderFooter(locale) {
         <div class="footer-brand-col">
           <a class="brand" href="${homeHref}">
             <img class="brand-mark" src="/mark.svg" alt="" width="24" height="24">
-            <span>${escapeHtml(locale.siteName)}</span>
+            <span>${escapeHtml(locale.siteName)} Lab</span>
           </a>
           <p>${escapeHtml(locale.ui.footerDesc)}</p>
         </div>
-        <div class="footer-nav-cols">
-          ${cols}
-        </div>
+        <div class="footer-nav-cols">${cols}</div>
       </div>
       <div class="footer-bottom">
-        <span>${escapeHtml(locale.ui.footerBuilt)}</span>
+        <span>${escapeHtml(locale.ui.footerBuilt)} · Updated ${DATA_UPDATED}</span>
         <span>agentpcb.com</span>
       </div>
     </div>
@@ -170,33 +132,23 @@ function renderDocument({ locale, metaTitle, description, url, altUrl, bodyHtml,
   <link rel="alternate" hreflang="en" href="${enHref}">
   <link rel="alternate" hreflang="x-default" href="${zhHref}">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="AgentPCB">
+  <meta property="og:site_name" content="AgentPCB Lab">
   <meta property="og:title" content="${escapeAttr(metaTitle)}">
   <meta property="og:description" content="${escapeAttr(description)}">
   <meta property="og:url" content="${canonical}">
-  <meta property="og:image" content="${SITE_ORIGIN}/images/esp32-s3-hero.jpg">
-  <meta name="twitter:card" content="summary_large_image">
-
   <script>
     (function () {
       try {
         var saved = localStorage.getItem('agentpcb-theme');
-        if (saved === 'dark' || saved === 'light') {
-          document.documentElement.setAttribute('data-theme', saved);
-        } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-          document.documentElement.setAttribute('data-theme', 'dark');
-        }
+        if (saved === 'dark' || saved === 'light') document.documentElement.setAttribute('data-theme', saved);
+        else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.setAttribute('data-theme', 'dark');
       } catch (e) {}
     })();
   </script>
-
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;700&family=Space+Grotesk:wght@500;600;700&display=swap" media="print" onload="this.media='all'">
-  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;700&family=Space+Grotesk:wght@500;600;700&display=swap"></noscript>
-
   <link rel="stylesheet" href="/assets/${cssFile}">
 </head>
 <body>
@@ -208,379 +160,303 @@ function renderDocument({ locale, metaTitle, description, url, altUrl, bodyHtml,
 </html>`;
 }
 
-function renderIndexHomeBody(code) {
+function renderBenchmarkHome(code) {
   const isZh = code === 'zh';
   const payload = JSON.stringify({
-    items: INDEX_ITEMS,
-    models: MATCHER_MODELS,
+    workloads: BENCH_WORKLOADS,
+    compute: COMPUTE_HARDWARE,
+    models: OPEN_MODELS,
+    edge: EDGE_HARDWARE,
     presets: PK_PRESETS,
   }).replace(/</g, '\\u003c');
 
   const t = isZh
     ? {
-        eyebrow: 'AGENTPCB INDEX · 2026 Q4 实时参考',
-        title: 'AI 硬件算力与本地开源模型实战榜',
-        lead: '不讲晦涩术语，用价格、内存带宽与实测出字速度（tok/s）说人话：一眼对比 AMD AI Max+ 395、DGX Spark、Mac Studio、RTX 5090、云端 H200/B200、深圳开源硬件，以及千问 Qwen3 / DeepSeek 等高价值本地开源小模型。',
-        cta1: '直达算力总榜',
-        cta2: '挑模型测算速度',
-        plateLeft: 'LOCAL AI · OPEN HARDWARE',
-        plateRight: '24 款热门硬件/模型 · 社区投票',
-        kpi: [
-          { label: '已收录标的', val: String(INDEX_ITEMS.length), sub: '算力主机 · 边缘板 · 开源模型 · 工具', id: '' },
-          { label: '本地甜点组合', val: 'Qwen3 30B-MoE', sub: '仅激活 3.3B · 128G 迷你主机 ~90 tok/s', id: '' },
-          { label: '社区实时投票', val: '0', sub: '免登录直投“值 / 偏贵”', id: 'kpi-votes' },
-          { label: '实测与讨论', val: '3', sub: '来自社区与编辑实测注记', id: 'kpi-comments' },
+        kicker1: `数据校准：${DATA_UPDATED}`,
+        kicker2: '基准来源：llama-bench · Apple MLX · LLMCheck · llm-speed · GPUwerk',
+        title: 'AI 本地算力硬件与开源模型实测天梯',
+        sub: '只看真实生成速度（tok/s）、显存带宽与 2026 年底最新成交价。每一条数据都严格区分「实测日志」与「带宽估算」，帮你避开 TFLOPS 营销陷阱，看清 Qwen4-35B-A3B、Qwen3-32B、DeepSeek V4.1 与主流算力主机的真实差距。',
+        legMeasured: '实测（附原始日志来源）',
+        legEst: '带宽估算（暂缺直接日志）',
+        chart1Title: '生成速度实测天梯 (Decode tok/s)',
+        chart1Sub: '点击任意硬件打开完整评测卡',
+        chart2Title: '价格 × 速度象限图',
+        chart2Sub: '本地可买整机 / 独显',
+        reviewsEyebrow: 'FEATURED ANALYSIS · 深度横评结论',
+        reviewsHeading: '三篇先看懂 2026 年底本地算力格局的实测结论',
+        reviewsAction: '打开两两对比',
+        dbEyebrow: 'SEPARATED BENCHMARK DATABASE',
+        dbHeading: '分品类评测数据库（不混排、同维可比）',
+        dbLead: '严格按硬件形态与评估维度分表：算力主机看带宽与实测 tok/s，开源模型看激活参数与显存门槛，边缘开发板看功耗与生态。',
+        dbTabs: [
+          { id: 'compute', label: `本地算力主机 & 显卡 (${COMPUTE_HARDWARE.length})` },
+          { id: 'models', label: `2026 本地开源模型 (${OPEN_MODELS.length})` },
+          { id: 'edge', label: `边缘 AI & 深圳开源板 (${EDGE_HARDWARE.length})` },
         ],
-        matcherEyebrow: 'LOCAL MODEL × HARDWARE SPEED MATCHER',
-        matcherHeading: '选一个本地开源模型，秒看哪台机器跑得最划算',
-        matcherLead: '中国开源小/中模型（如千问 Qwen3-30B-A3B MoE、Qwen3-32B、DeepSeek-R1-32B）正在把昂贵的云端算力拉回桌面。点选下方模型，基于真实内存带宽即时估算各硬件的本地运行速度。',
-        matcherHeadTitle: '本地部署速算器（Q4_K_M 量化基准）',
-        matcherHeadSub: '公式透明：估算速度 ≈ 有效内存带宽(GB/s) ÷ 每 Token 激活权重(GB)',
-        matcherCopy: '复制',
-        matcherFootLeft: '注：MoE 模型（如 Qwen3-30B-A3B）需装下全部权重，但生成速度取决于激活参数量（3.3B），因此在 256 GB/s 迷你主机上也能飞快运行。',
-        matcherFootRight: '点击任意硬件卡片可看详细优缺点与社区实测',
-
-        lbEyebrow: 'LIVE LEADERBOARD',
-        lbHeading: 'AI 硬件、开源开发板与本地模型综合榜',
-        lbLead: '支持按赛道筛选、实时搜索、按性价比/带宽/社区赞同排序，点击“PK”可一键两两对比，点击条目可看完整优缺点并免登录留言。',
-        tabs: [
-          { id: 'all', label: '全部' },
-          { id: 'compute', label: '本地主机 & GPU' },
-          { id: 'edge', label: '开源 / 深圳边缘硬件' },
-          { id: 'model', label: '本地开源模型 (Qwen/DS)' },
-          { id: 'tool', label: 'AI 硬件工具' },
-        ],
-        searchPlaceholder: '搜索 395、5090、千问、ESP32...',
+        searchPh: '搜索型号、模型或关键词...',
         sorts: [
-          { id: 'score', label: '按综合评分' },
-          { id: 'value', label: '按性价比优先' },
-          { id: 'bandwidth', label: '按内存带宽' },
-          { id: 'price_asc', label: '按价格从低到高' },
+          { id: 'qwen4', label: '按 Qwen4-35B 速度排序' },
+          { id: 'qwen32', label: '按 Qwen3-32B 稠密速度' },
+          { id: 'bw', label: '按内存带宽 (GB/s)' },
+          { id: 'mem', label: '按显存 / 统一内存容量' },
+          { id: 'price', label: '按参考价从低到高' },
           { id: 'votes', label: '按社区赞同数' },
         ],
-        th: ['#', '项目 / 硬件', '参考价格', '内存 & 带宽', '大白话定位', '综合分', '社区投票 / 操作'],
-        shownPrefix: '当前显示',
-        shownSuffix: '项 · 数据可免登录实时投票与补充',
-
-        pkEyebrow: 'HEAD-TO-HEAD COMPARE',
-        pkHeading: '两两硬核 PK：买前一眼看清差距',
-        pkLead: '点选下方热门对决，或在下拉框任选两款硬件/模型对比价格、带宽、千问 Qwen3 估算速度和优缺点，支持一键复制发 X 讨论。',
-        pkCopyBtn: '复制 X 对比文案',
-
-        commEyebrow: 'COMMUNITY BENCHMARKS & SUBMISSIONS',
-        commHeading: '社区真实留言与硬件提交（免登录）',
-        commLead: '不用注册账号——直接留个昵称，晒出你手里 395 / Mac / 4090 / ESP32 的实测 tok/s、避坑提醒，或者推荐我们收录深圳最新开源硬件与小模型。',
-        commFormTitle: '发一条实测 / 提问 / 避坑留言',
-        commFormSub: '实时写入数据库并同步至对应榜单条目评论区。',
-        commItemLabel: '关联硬件 / 模型',
-        commAuthorLabel: '你的昵称',
-        commAuthorPh: '如：深圳极客 / Alex',
-        commTagLabel: '标签',
+        pkEyebrow: 'HEAD-TO-HEAD COMPARISON',
+        pkHeading: '两两硬核对比：同屏看清四项基准与评分差距',
+        pkCopy: '复制 X 对比文案',
+        commEyebrow: 'METHODOLOGY & COMMUNITY LOGS',
+        commHeading: '评测口径说明与社区实测日志投稿',
+        methodHtml: `<strong>为什么我们严格区分「实测」与「估算」？</strong>市面上大量 AI 硬件对比站拿理论带宽乘个系数直接当实测速度，忽略了驱动后端（如 Strix Halo 下 Vulkan 远快于早期 HIP）、KV Cache 显存占用与 MoE 激活参数差异。本站优先引用 <code>llama-bench</code>、<code>Apple MLX</code>、<code>LLMCheck</code>、<code>llm-speed.com</code> 与 <code>GPUwerk</code> 的公开原始测试日志并标注来源；尚未收集到直接日志的组合一律明确标为「估算」，欢迎机主在下方提交你的实测命令与结果替换估算值。`,
+        commFormTitle: '提交你的实测跑分 / 使用评价',
+        commFormSub: '免登录直连数据库，欢迎贴出硬件型号 + 量化格式 + 实测 tok/s。',
+        commItemLabel: '对应硬件 / 模型',
+        commAuthorLabel: '昵称',
+        commAuthorPh: '如：深圳极客 / 某机主',
+        commTagLabel: '类型',
         commTags: [
-          { v: 'benchmark', l: '实测跑分' },
-          { v: 'review', l: '选购评价' },
+          { v: 'benchmark', l: '实测日志' },
+          { v: 'review', l: '使用评价' },
           { v: 'warning', l: '避坑提醒' },
           { v: 'question', l: '选型咨询' },
         ],
-        commBodyLabel: '留言内容',
-        commBodyPh: '例如：我用 GMKtec 395 128G 跑 Qwen3-30B-A3B 实测 88 tok/s，静音还行但长提示词首字略慢...',
-        commSubmitBtn: '立即发布留言',
-
-        subFormTitle: '推荐收录新硬件 / 开源项目 / 纠错',
-        subFormSub: '有新出的深圳迷你主机、ESP32 套件、国产小模型或价格变动？直接告诉我们。',
-        subNameLabel: '名称',
-        subNamePh: '如：微雪 ESP32-S3 语音盒 / 某新款 395 主机',
-        subCatLabel: '分类',
-        subPriceLabel: '参考价格',
-        subPricePh: '如：¥199 或 $299',
-        subUrlLabel: '项目 / 官网链接（选填）',
-        subNoteLabel: '推荐理由或实测数据',
-        subNotePh: '写清配置、实测速度或为什么值得上榜...',
-        subBtn: '提交给榜单',
-
-        drawerCommentsTitle: '该条目实测与讨论',
-        drawerPostBtn: '发布到该条目',
-        docsTitle: '也在关注 AI + KiCad 开源硬件工程？',
-        docsLead: 'AgentPCB 原有的 KiCad 集成文档、ESP32-S3 规则包、参考开发板与构建日志全部完整保留。',
-        docsCta1: '进入工程文档',
-        docsCta2: 'ESP32-S3 规则包',
+        commBodyLabel: '实测内容 / 观点',
+        commBodyPh: '例如：RTX 5090 + llama.cpp b8189 跑 Qwen3-32B Q4_K_M 实测 69.8 t/s...',
+        commBtn: '发布实测 / 留言',
+        subTitle: '数据纠错 / 申请收录新硬件或模型',
+        subSub: '发现价格变动、新发布的迷你主机或开源模型？提交后核实入库。',
+        subName: '硬件 / 模型名称',
+        subNamePh: '如：Minisforum MS-S1 Max / Qwen4 新权重',
+        subCat: '分类',
+        subPrice: '最新价格 / 实测速度',
+        subPricePh: '如：¥21,999 或 115 tok/s',
+        subUrl: '来源链接（GitHub / 评测帖，选填）',
+        subNote: '详细说明（测试环境、后端、量化级别等）',
+        subBtn: '提交核实',
+        drawerCommentsTitle: '社区实测记录与讨论',
+        drawerPostBtn: '提交该硬件实测 / 评论',
       }
     : {
-        eyebrow: 'AGENTPCB INDEX · Q4 2026 LIVE BENCHMARKS',
-        title: 'AI Hardware, Compute & Local Open-Model Index',
-        lead: 'Skip academic jargon. Compare AMD AI Max+ 395, NVIDIA DGX Spark, Mac Studio, RTX 5090, cloud H200/B200, Shenzhen maker boards, and high-value local open models like Qwen3 & DeepSeek by real price, memory bandwidth, and estimated tok/s.',
-        cta1: 'Explore Full Index',
-        cta2: 'Run Speed Matcher',
-        plateLeft: 'LOCAL AI · OPEN HARDWARE',
-        plateRight: '24 Curated Entries · Live Votes',
-        kpi: [
-          { label: 'Indexed Entries', val: String(INDEX_ITEMS.length), sub: 'Compute · Edge · Open Models · Tools', id: '' },
-          { label: '2026 Local Sweet Spot', val: 'Qwen3 30B-MoE', sub: '3.3B active · ~90 tok/s on 128GB mini-PC', id: '' },
-          { label: 'Live Community Votes', val: '0', sub: 'Login-free Worth It / Skip tally', id: 'kpi-votes' },
-          { label: 'Benchmarks & Notes', val: '3', sub: 'Editorial + community field reports', id: 'kpi-comments' },
+        kicker1: `DATA VERIFIED: ${DATA_UPDATED}`,
+        kicker2: 'Sources: llama-bench · Apple MLX · LLMCheck · llm-speed · GPUwerk',
+        title: 'AI Local Hardware & Open-Model Benchmarks',
+        sub: 'Real decode speeds (tok/s), memory bandwidth, and late-2026 street prices—strictly separating verified lab/community measurements from bandwidth estimates across Qwen4-35B-A3B, Qwen3-32B, DeepSeek V4.1, and Gemma 4 31B.',
+        legMeasured: 'Measured (cited raw log)',
+        legEst: 'Bandwidth Est. (awaiting direct run)',
+        chart1Title: 'Measured Decode Speed Ladder (tok/s)',
+        chart1Sub: 'Click any bar for full review sheet',
+        chart2Title: 'Price vs. Decode Speed Quadrant',
+        chart2Sub: 'Buyable desktop rigs & GPUs (Top-left = Best Value)',
+        reviewsEyebrow: 'FEATURED ANALYSIS',
+        reviewsHeading: 'Key Late-2026 Local Hardware Takeaways',
+        reviewsAction: 'Open Head-to-Head',
+        dbEyebrow: 'SEPARATED BENCHMARK DATABASE',
+        dbHeading: 'Category-Separated Spec & Benchmark Tables',
+        dbLead: 'Apples compared strictly to apples: compute rigs by real tok/s and bandwidth, open models by active params and VRAM, edge maker kits by TOPS and watts.',
+        dbTabs: [
+          { id: 'compute', label: `Compute & GPUs (${COMPUTE_HARDWARE.length})` },
+          { id: 'models', label: `2026 Open Models (${OPEN_MODELS.length})` },
+          { id: 'edge', label: `Edge & Maker Kits (${EDGE_HARDWARE.length})` },
         ],
-        matcherEyebrow: 'LOCAL MODEL × HARDWARE SPEED MATCHER',
-        matcherHeading: 'Pick a local open model — see which hardware runs it best',
-        matcherLead: 'Compact open-weight models—especially China’s Qwen3-30B-A3B MoE, Qwen3-32B, and DeepSeek-R1-32B—unlock serious private AI on desktop hardware. Select a model to calculate real bandwidth-based decode speeds.',
-        matcherHeadTitle: 'Local Inference Speed Estimator (Q4_K_M)',
-        matcherHeadSub: 'Transparent math: Decode tok/s ≈ Effective Memory Bandwidth (GB/s) ÷ Active Weights (GB)',
-        matcherCopy: 'Copy',
-        matcherFootLeft: 'Note: Sparse MoE models (like Qwen3-30B-A3B) require full weight capacity in RAM, yet decode at 3.3B speed—making 256 GB/s mini-PCs dramatically faster than on dense 32B/70B.',
-        matcherFootRight: 'Click any hardware card for full trade-offs & field comments',
-
-        lbEyebrow: 'LIVE LEADERBOARD',
-        lbHeading: 'AI Compute, Open Maker Kits & Local Models',
-        lbLead: 'Filter by track, search instantly, sort by value or memory bandwidth, click PK for head-to-head comparison, or click any row for plain-English verdicts and login-free discussion.',
-        tabs: [
-          { id: 'all', label: 'All' },
-          { id: 'compute', label: 'Local Compute & GPU' },
-          { id: 'edge', label: 'Edge & Maker Kits' },
-          { id: 'model', label: 'Local Open Models' },
-          { id: 'tool', label: 'AI EDA Tools' },
-        ],
-        searchPlaceholder: 'Search 395, 5090, Qwen3, ESP32...',
+        searchPh: 'Filter by chip, model, or keyword...',
         sorts: [
-          { id: 'score', label: 'Sort by Overall Score' },
-          { id: 'value', label: 'Sort by Value Score' },
-          { id: 'bandwidth', label: 'Sort by Bandwidth' },
-          { id: 'price_asc', label: 'Price: Low to High' },
-          { id: 'votes', label: 'Most Community Upvotes' },
+          { id: 'qwen4', label: 'Sort by Qwen4-35B Speed' },
+          { id: 'qwen32', label: 'Sort by Qwen3-32B Dense' },
+          { id: 'bw', label: 'Sort by Bandwidth (GB/s)' },
+          { id: 'mem', label: 'Sort by Memory Capacity' },
+          { id: 'price', label: 'Price: Low to High' },
+          { id: 'votes', label: 'Most Community Votes' },
         ],
-        th: ['#', 'Hardware / Model', 'Ref Price', 'Memory & BW', 'Plain-English Fit', 'Score', 'Vote / Actions'],
-        shownPrefix: 'Showing',
-        shownSuffix: 'entries · Login-free community voting enabled',
-
-        pkEyebrow: 'HEAD-TO-HEAD COMPARE',
-        pkHeading: 'Side-by-Side PK: Spot the Real Trade-Offs',
-        pkLead: 'Pick a popular matchup below or select any two entries to compare price, bandwidth, estimated Qwen3 speed, and pros—then copy a ready-to-share summary for X.',
-        pkCopyBtn: 'Copy Summary for X',
-
-        commEyebrow: 'COMMUNITY BENCHMARKS & SUBMISSIONS',
-        commHeading: 'Field Notes & Hardware Submissions (No Sign-Up)',
-        commLead: 'Share your measured tok/s on AI Max+ 395, Mac Studio, RTX 4090/5090, or ESP32—ask buying questions, or submit a new Shenzhen kit or local model for the index.',
-        commFormTitle: 'Post a Field Note or Question',
-        commFormSub: 'Saved immediately to our live SQLite database and linked to the item.',
-        commItemLabel: 'Related Hardware / Model',
-        commAuthorLabel: 'Your Handle',
-        commAuthorPh: 'e.g. local_builder',
+        pkEyebrow: 'HEAD-TO-HEAD COMPARISON',
+        pkHeading: 'Side-by-Side Hardware Comparison',
+        pkCopy: 'Copy Summary for X',
+        commEyebrow: 'METHODOLOGY & COMMUNITY LOGS',
+        commHeading: 'Benchmark Methodology & Submit Your Measured Run',
+        methodHtml: `<strong>Why we separate Measured vs. Estimated:</strong> Naive bandwidth multipliers ignore backend gaps (e.g. Vulkan vs. early HIP on Strix Halo), KV-cache memory cliffs, and MoE active-parameter behavior. We prioritize cited public logs from <code>llama-bench</code>, <code>Apple MLX</code>, <code>LLMCheck</code>, <code>llm-speed.com</code>, and <code>GPUwerk</code>, and explicitly mark unmeasured pairs as <strong>EST.</strong> until a verified log is submitted.`,
+        commFormTitle: 'Post a Measured Log or Field Note',
+        commFormSub: 'No sign-up required. Include hardware, backend, quant, and tok/s.',
+        commItemLabel: 'Hardware / Model',
+        commAuthorLabel: 'Handle',
+        commAuthorPh: 'e.g. local_bench',
         commTagLabel: 'Tag',
         commTags: [
-          { v: 'benchmark', l: 'Benchmark' },
+          { v: 'benchmark', l: 'Benchmark Log' },
           { v: 'review', l: 'Review' },
           { v: 'warning', l: 'Heads-up' },
           { v: 'question', l: 'Question' },
         ],
-        commBodyLabel: 'Comment',
-        commBodyPh: 'e.g. Measured ~92 tok/s on Qwen3-30B-A3B Q4 on my 128GB Strix Halo box...',
-        commSubmitBtn: 'Post Comment',
-
-        subFormTitle: 'Submit Hardware, Open Project, or Price Fix',
-        subFormSub: 'Spotted a new mini-PC, Shenzhen devkit, open model, or updated price?',
-        subNameLabel: 'Name',
+        commBodyLabel: 'Benchmark Details / Comment',
+        commBodyPh: 'e.g. RTX 5090 + llama.cpp Q4_K_M on Qwen3-32B: 69.8 tok/s...',
+        commBtn: 'Post Log',
+        subTitle: 'Submit Correction / New Hardware or Model',
+        subSub: 'Spotted a price shift or want to add a verified run?',
+        subName: 'Hardware / Model Name',
         subNamePh: 'e.g. Minisforum MS-S1 Max 128GB',
-        subCatLabel: 'Category',
-        subPriceLabel: 'Reference Price',
-        subPricePh: 'e.g. $299 or $2.40/hr',
-        subUrlLabel: 'Project / Product URL (optional)',
-        subNoteLabel: 'Why add it / measured tok/s',
-        subNotePh: 'Share key specs, real-world numbers, or pricing notes...',
-        subBtn: 'Submit to Index',
-
-        drawerCommentsTitle: 'Item Notes & Benchmarks',
-        drawerPostBtn: 'Post on This Item',
-        docsTitle: 'Also exploring AI + KiCad hardware workflows?',
-        docsLead: 'All original AgentPCB KiCad integration docs, ESP32-S3 rule specifications, and build logs remain fully available.',
-        docsCta1: 'Open Engineering Docs',
-        docsCta2: 'ESP32-S3 Rules',
+        subCat: 'Category',
+        subPrice: 'Price or Measured Speed',
+        subPricePh: 'e.g. $3,499 or 115 tok/s',
+        subUrl: 'Log / Reference URL (optional)',
+        subNote: 'Test setup, runtime, quantization, or notes',
+        subBtn: 'Submit for Review',
+        drawerCommentsTitle: 'Community Field Logs & Discussion',
+        drawerPostBtn: 'Post on This Hardware',
       };
-
-  const docsHref = isZh ? '/docs/' : '/en/docs/';
-  const rulesHref = isZh ? '/rules/esp32-s3.html' : '/en/rules/esp32-s3.html';
 
   return `
   <main id="main-content">
-    <section class="index-hero">
+    <section class="lab-masthead">
       <div class="container">
-        <div class="index-hero-top">
-          <div>
-            <span class="eyebrow">${escapeHtml(t.eyebrow)}</span>
-            <h1 class="index-hero-title">${escapeHtml(t.title)}</h1>
-            <p class="index-hero-lead">${escapeHtml(t.lead)}</p>
-            <div class="hero-actions" style="margin-bottom:0;">
-              <a class="btn btn-primary" href="#leaderboard">${escapeHtml(t.cta1)} ${ICONS.arrowRight}</a>
-              <a class="btn btn-secondary" href="#matcher">${escapeHtml(t.cta2)}</a>
-            </div>
-          </div>
-
-          <figure class="hero-visual-plate" style="margin:0;">
-            <div class="hero-visual-frame">
-              <picture>
-                <source srcset="/images/esp32-s3-hero.webp" type="image/webp">
-                <img src="/images/esp32-s3-hero.jpg" alt="AgentPCB hardware photography" width="1344" height="756" fetchpriority="high">
-              </picture>
-            </div>
-            <figcaption class="hero-plate-caption">
-              <strong>${escapeHtml(t.plateLeft)}</strong>
-              <span>${escapeHtml(t.plateRight)}</span>
-            </figcaption>
-          </figure>
+        <div class="lab-kicker-bar">
+          <strong>${escapeHtml(t.kicker1)}</strong>
+          <span>·</span>
+          <span>${escapeHtml(t.kicker2)}</span>
         </div>
-
-        <div class="index-kpi-strip">
-          ${t.kpi
-            .map(
-              (k) => `
-            <div class="index-kpi">
-              <span class="index-kpi-label">${escapeHtml(k.label)}</span>
-              <span class="index-kpi-val"${k.id ? ` id="${k.id}"` : ''}>${escapeHtml(k.val)}</span>
-              <span class="index-kpi-sub">${escapeHtml(k.sub)}</span>
-            </div>`
-            )
-            .join('')}
+        <div class="lab-masthead-row">
+          <div>
+            <h1 class="lab-title">${escapeHtml(t.title)}</h1>
+            <p class="lab-sub">${escapeHtml(t.sub)}</p>
+          </div>
+          <div class="lab-legend">
+            <span class="legend-item"><span class="legend-swatch is-measured"></span>${escapeHtml(t.legMeasured)}</span>
+            <span class="legend-item"><span class="legend-swatch is-est"></span>${escapeHtml(t.legEst)}</span>
+          </div>
         </div>
       </div>
     </section>
 
-    <section id="matcher" class="page-section page-section-alt">
+    <section id="charts" class="charts-section">
       <div class="container">
-        <div class="section-header reveal">
-          <div>
-            <span class="eyebrow">${escapeHtml(t.matcherEyebrow)}</span>
-            <h2 class="section-heading">${escapeHtml(t.matcherHeading)}</h2>
-          </div>
-          <p class="section-lead">${escapeHtml(t.matcherLead)}</p>
-        </div>
-
-        <div id="local-matcher" class="matcher-shell reveal">
-          <div class="matcher-head">
-            <div class="matcher-head-meta">
-              <strong>${escapeHtml(t.matcherHeadTitle)}</strong>
-              <span>${escapeHtml(t.matcherHeadSub)}</span>
-            </div>
-          </div>
-
-          <div id="matcher-model-tabs" class="matcher-model-tabs" role="tablist">
-            ${MATCHER_MODELS.map(
-              (m, i) => `
-              <button type="button" class="matcher-model-btn${i === 0 ? ' is-active' : ''}" role="tab" aria-selected="${i === 0 ? 'true' : 'false'}" data-matcher-model="${escapeAttr(m.id)}">
-                ${escapeHtml(m.name)}
-              </button>`
+        <div class="workload-bar">
+          <div id="workload-tabs" class="workload-tabs" role="tablist">
+            ${BENCH_WORKLOADS.map(
+              (w, idx) =>
+                `<button type="button" class="wl-tab${idx === 0 ? ' is-active' : ''}" role="tab" aria-selected="${idx === 0 ? 'true' : 'false'}" data-wl="${escapeAttr(w.id)}">${escapeHtml(isZh ? w.labelZh : w.labelEn)}</button>`
             ).join('')}
           </div>
+          <span id="workload-meta" class="workload-meta"></span>
+        </div>
 
-          <div class="matcher-model-summary">
-            <p id="matcher-model-note" class="matcher-model-note"></p>
-            <div class="matcher-ollama-chip">
-              <span id="matcher-ollama-text">${escapeHtml(MATCHER_MODELS[0].ollama)}</span>
-              <button type="button" id="matcher-ollama-copy">${escapeHtml(t.matcherCopy)}</button>
+        <div class="chart-deck">
+          <div class="chart-panel">
+            <div class="chart-panel-head">
+              <h2>${escapeHtml(t.chart1Title)}</h2>
+              <span>${escapeHtml(t.chart1Sub)}</span>
             </div>
+            <div id="ladder-list" class="ladder-list"></div>
           </div>
 
-          <div id="matcher-results" class="matcher-results"></div>
-
-          <div class="matcher-foot">
-            <span>${escapeHtml(t.matcherFootLeft)}</span>
-            <span>${escapeHtml(t.matcherFootRight)}</span>
+          <div class="chart-panel">
+            <div class="chart-panel-head">
+              <h2>${escapeHtml(t.chart2Title)}</h2>
+              <span>${escapeHtml(t.chart2Sub)}</span>
+            </div>
+            <div class="scatter-wrap">
+              <svg id="scatter-svg" class="scatter-svg" viewBox="0 0 440 310" role="img" aria-label="Price vs Speed Scatter Chart"></svg>
+              <div id="scatter-caption" class="scatter-caption"></div>
+            </div>
+            <div id="scatter-insights" class="scatter-insights"></div>
           </div>
         </div>
       </div>
     </section>
 
-    <section id="leaderboard" class="page-section">
+    <section class="page-section page-section-alt" style="padding-block:2.5rem;">
       <div class="container">
-        <div class="section-header reveal">
+        <div style="margin-bottom:1.35rem;">
+          <span class="eyebrow" style="margin-bottom:0.45rem;">${escapeHtml(t.reviewsEyebrow)}</span>
+          <h2 class="section-heading" style="font-size:clamp(1.35rem,2.2vw,1.75rem);">${escapeHtml(t.reviewsHeading)}</h2>
+        </div>
+
+        <div class="reviews-grid">
+          ${EDITORIAL_REVIEWS.map(
+            (rv) => `
+            <article class="review-card">
+              <span class="review-kicker">${escapeHtml(isZh ? rv.kickerZh : rv.kickerEn)}</span>
+              <h3 class="review-title">${escapeHtml(isZh ? rv.titleZh : rv.titleEn)}</h3>
+              <p class="review-body">${escapeHtml(isZh ? rv.takeawayZh : rv.takeawayEn)}</p>
+              <button type="button" class="review-action" data-jump-pk data-a="${escapeAttr(rv.pkA)}" data-b="${escapeAttr(rv.pkB)}">
+                <span>${escapeHtml(t.reviewsAction)}</span>
+                <span>→</span>
+              </button>
+            </article>`
+          ).join('')}
+        </div>
+      </div>
+    </section>
+
+    <section id="tables" class="page-section" style="padding-block:2.75rem;">
+      <div class="container">
+        <div class="section-header" style="margin-bottom:1.5rem;">
           <div>
-            <span class="eyebrow">${escapeHtml(t.lbEyebrow)}</span>
-            <h2 class="section-heading">${escapeHtml(t.lbHeading)}</h2>
+            <span class="eyebrow" style="margin-bottom:0.45rem;">${escapeHtml(t.dbEyebrow)}</span>
+            <h2 class="section-heading">${escapeHtml(t.dbHeading)}</h2>
           </div>
-          <p class="section-lead">${escapeHtml(t.lbLead)}</p>
+          <p class="section-lead">${escapeHtml(t.dbLead)}</p>
         </div>
 
         <div class="lb-controls">
-          <div id="lb-tabs" class="lb-tabs" role="tablist">
-            ${t.tabs
+          <div id="db-tabs" class="lb-tabs" role="tablist">
+            ${t.dbTabs
               .map(
-                (tab, idx) =>
-                  `<button type="button" class="lb-tab${idx === 0 ? ' is-active' : ''}" data-lb-cat="${escapeAttr(tab.id)}">${escapeHtml(tab.label)}</button>`
+                (tb, idx) =>
+                  `<button type="button" class="lb-tab${idx === 0 ? ' is-active' : ''}" data-db-tab="${escapeAttr(tb.id)}">${escapeHtml(tb.label)}</button>`
               )
               .join('')}
           </div>
-
           <div class="lb-right-tools">
-            <input id="lb-search" class="lb-search" type="search" placeholder="${escapeAttr(t.searchPlaceholder)}" aria-label="${escapeAttr(t.searchPlaceholder)}">
-            <select id="lb-sort" class="lb-select" aria-label="Sort">
+            <input id="db-search" class="lb-search" type="search" placeholder="${escapeAttr(t.searchPh)}" aria-label="${escapeAttr(t.searchPh)}">
+            <select id="db-sort" class="lb-select" aria-label="Sort">
               ${t.sorts.map((s) => `<option value="${escapeAttr(s.id)}">${escapeHtml(s.label)}</option>`).join('')}
             </select>
           </div>
         </div>
 
-        <div style="margin-bottom:0.75rem;font-family:var(--font-mono);font-size:0.76rem;color:var(--ink-muted);">
-          ${escapeHtml(t.shownPrefix)} <strong id="lb-visible-count" style="color:var(--ink-primary);">${INDEX_ITEMS.length}</strong> ${escapeHtml(t.shownSuffix)}
-        </div>
-
-        <div class="lb-table-wrap">
-          <table class="lb-table">
-            <thead>
-              <tr>${t.th.map((h) => `<th>${escapeHtml(h)}</th>`).join('')}</tr>
-            </thead>
-            <tbody id="lb-tbody"></tbody>
-          </table>
-        </div>
-
-        <div id="lb-mobile-list" class="lb-mobile-list"></div>
+        <div id="db-table-container"></div>
       </div>
     </section>
 
-    <section id="compare" class="page-section page-section-alt">
+    <section id="compare" class="page-section page-section-alt" style="padding-block:2.75rem;">
       <div class="container">
-        <div class="section-header reveal">
-          <div>
-            <span class="eyebrow">${escapeHtml(t.pkEyebrow)}</span>
-            <h2 class="section-heading">${escapeHtml(t.pkHeading)}</h2>
-          </div>
-          <p class="section-lead">${escapeHtml(t.pkLead)}</p>
+        <div style="margin-bottom:1.25rem;">
+          <span class="eyebrow" style="margin-bottom:0.45rem;">${escapeHtml(t.pkEyebrow)}</span>
+          <h2 class="section-heading">${escapeHtml(t.pkHeading)}</h2>
         </div>
 
         <div id="pk-presets" class="pk-preset-row">
           ${PK_PRESETS.map(
-            (p, idx) => `
-            <button type="button" class="pk-preset-btn${idx === 0 ? ' is-active' : ''}" data-pk-preset data-a="${escapeAttr(p.a)}" data-b="${escapeAttr(p.b)}">
-              ${escapeHtml(isZh ? p.labelZh : p.labelEn)}
-            </button>`
+            (p, idx) =>
+              `<button type="button" class="pk-preset-btn${idx === 0 ? ' is-active' : ''}" data-pk-preset data-a="${escapeAttr(p.a)}" data-b="${escapeAttr(p.b)}">${escapeHtml(isZh ? p.labelZh : p.labelEn)}</button>`
           ).join('')}
         </div>
 
-        <div class="pk-board reveal">
+        <div class="pk-board">
           <div class="pk-selectors">
-            <select id="pk-select-a" class="field-select" aria-label="Item A"></select>
+            <select id="pk-select-a" class="field-select" aria-label="Hardware A"></select>
             <span class="pk-vs-badge">VS</span>
-            <select id="pk-select-b" class="field-select" aria-label="Item B"></select>
+            <select id="pk-select-b" class="field-select" aria-label="Hardware B"></select>
           </div>
           <div id="pk-grid" class="pk-grid"></div>
           <div class="pk-footer">
-            <span id="pk-summary-line" class="mono" style="font-size:0.78rem;color:var(--ink-secondary);"></span>
-            <button type="button" id="pk-copy-x" class="btn btn-secondary" style="padding:0.5rem 0.95rem;font-size:0.84rem;">${escapeHtml(t.pkCopyBtn)}</button>
+            <span id="pk-summary-line" class="mono" style="font-size:0.76rem;color:var(--ink-secondary);"></span>
+            <button type="button" id="pk-copy-x" class="btn btn-secondary" style="padding:0.48rem 0.9rem;font-size:0.82rem;">${escapeHtml(t.pkCopy)}</button>
           </div>
         </div>
       </div>
     </section>
 
-    <section id="community" class="page-section">
+    <section id="community" class="page-section" style="padding-block:2.75rem;">
       <div class="container">
-        <div class="section-header reveal">
-          <div>
-            <span class="eyebrow">${escapeHtml(t.commEyebrow)}</span>
-            <h2 class="section-heading">${escapeHtml(t.commHeading)}</h2>
-          </div>
-          <p class="section-lead">${escapeHtml(t.commLead)}</p>
+        <div style="margin-bottom:1.25rem;">
+          <span class="eyebrow" style="margin-bottom:0.45rem;">${escapeHtml(t.commEyebrow)}</span>
+          <h2 class="section-heading">${escapeHtml(t.commHeading)}</h2>
         </div>
 
-        <div class="community-grid">
-          <div>
-            <div id="community-feed" class="comment-feed"></div>
-          </div>
+        <div class="methodology-box">${t.methodHtml}</div>
 
-          <div style="display:flex;flex-direction:column;gap:1.25rem;">
+        <div class="community-grid">
+          <div id="community-feed" class="comment-feed"></div>
+
+          <div style="display:flex;flex-direction:column;gap:1.15rem;">
             <form id="community-comment-form" class="form-panel">
               <h3>${escapeHtml(t.commFormTitle)}</h3>
               <p class="form-panel-sub">${escapeHtml(t.commFormSub)}</p>
@@ -605,40 +481,39 @@ function renderIndexHomeBody(code) {
                 <label for="comment-body">${escapeHtml(t.commBodyLabel)}</label>
                 <textarea id="comment-body" name="body" class="field-textarea" maxlength="600" required placeholder="${escapeAttr(t.commBodyPh)}"></textarea>
               </div>
-              <button type="submit" class="btn btn-primary" style="width:100%;">${escapeHtml(t.commSubmitBtn)}</button>
+              <button type="submit" class="btn btn-primary" style="width:100%;">${escapeHtml(t.commBtn)}</button>
               <div id="community-comment-status" class="form-status" aria-live="polite"></div>
             </form>
 
             <form id="submission-form" class="form-panel">
-              <h3>${escapeHtml(t.subFormTitle)}</h3>
-              <p class="form-panel-sub">${escapeHtml(t.subFormSub)}</p>
+              <h3>${escapeHtml(t.subTitle)}</h3>
+              <p class="form-panel-sub">${escapeHtml(t.subSub)}</p>
               <input type="text" name="website" tabindex="-1" autocomplete="off" style="display:none;">
               <div class="field-group">
-                <label for="sub-name">${escapeHtml(t.subNameLabel)}</label>
+                <label for="sub-name">${escapeHtml(t.subName)}</label>
                 <input id="sub-name" name="name" class="field-input" maxlength="80" required placeholder="${escapeAttr(t.subNamePh)}">
               </div>
               <div class="field-row">
                 <div class="field-group">
-                  <label for="sub-cat">${escapeHtml(t.subCatLabel)}</label>
+                  <label for="sub-cat">${escapeHtml(t.subCat)}</label>
                   <select id="sub-cat" name="category" class="field-select">
-                    <option value="compute">${isZh ? '本地主机 / GPU' : 'Compute / GPU'}</option>
-                    <option value="edge">${isZh ? '开源 / 边缘硬件' : 'Edge / Maker Kit'}</option>
-                    <option value="model">${isZh ? '本地开源模型' : 'Local Open Model'}</option>
-                    <option value="tool">${isZh ? 'AI 硬件工具' : 'AI Hardware Tool'}</option>
+                    <option value="compute">${isZh ? '本地算力主机 / GPU' : 'Compute / GPU'}</option>
+                    <option value="model">${isZh ? '本地开源模型' : 'Open Model'}</option>
+                    <option value="edge">${isZh ? '边缘 / 深圳开源板' : 'Edge / Maker Kit'}</option>
                   </select>
                 </div>
                 <div class="field-group">
-                  <label for="sub-price">${escapeHtml(t.subPriceLabel)}</label>
+                  <label for="sub-price">${escapeHtml(t.subPrice)}</label>
                   <input id="sub-price" name="price" class="field-input" maxlength="40" placeholder="${escapeAttr(t.subPricePh)}">
                 </div>
               </div>
               <div class="field-group">
-                <label for="sub-url">${escapeHtml(t.subUrlLabel)}</label>
+                <label for="sub-url">${escapeHtml(t.subUrl)}</label>
                 <input id="sub-url" name="url" class="field-input" maxlength="200" placeholder="https://...">
               </div>
               <div class="field-group">
-                <label for="sub-note">${escapeHtml(t.subNoteLabel)}</label>
-                <textarea id="sub-note" name="note" class="field-textarea" maxlength="500" placeholder="${escapeAttr(t.subNotePh)}"></textarea>
+                <label for="sub-note">${escapeHtml(t.subNote)}</label>
+                <textarea id="sub-note" name="note" class="field-textarea" maxlength="500"></textarea>
               </div>
               <button type="submit" class="btn btn-secondary" style="width:100%;">${escapeHtml(t.subBtn)}</button>
               <div id="submission-status" class="form-status" aria-live="polite"></div>
@@ -647,50 +522,25 @@ function renderIndexHomeBody(code) {
         </div>
       </div>
     </section>
-
-    <section class="page-section page-section-alt">
-      <div class="container closing-band reveal">
-        <div>
-          <h2>${escapeHtml(t.docsTitle)}</h2>
-          <p>${escapeHtml(t.docsLead)}</p>
-        </div>
-        <div class="hero-actions" style="margin-bottom:0;">
-          <a class="btn btn-primary" href="${docsHref}">${escapeHtml(t.docsCta1)} ${ICONS.arrowRight}</a>
-          <a class="btn btn-secondary" href="${rulesHref}">${escapeHtml(t.docsCta2)}</a>
-        </div>
-      </div>
-    </section>
   </main>
 
-  <!-- Item Deep Dive & Per-Item Comments Slide-Over Drawer -->
-  <div id="detail-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Details">
+  <div id="detail-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Hardware Review Sheet">
     <div class="detail-drawer">
       <div class="drawer-top">
-        <span class="mono" style="font-size:0.74rem;color:var(--accent-copper);text-transform:uppercase;">AgentPCB Index · Deep Dive</span>
+        <span class="mono" style="font-size:0.74rem;color:var(--accent-copper);text-transform:uppercase;">AgentPCB Lab · Review Sheet</span>
         <button type="button" id="detail-close-btn" class="util-btn util-btn-icon" aria-label="Close">${ICONS.close}</button>
       </div>
-      <div id="detail-drawer-body" style="display:flex;flex-direction:column;gap:1.15rem;"></div>
-
-      <div style="border-top:1px solid var(--hairline);padding-top:1.15rem;">
-        <h3 style="margin:0 0 0.85rem;font-family:var(--font-display);font-size:1.05rem;">${escapeHtml(t.drawerCommentsTitle)}</h3>
-        <div id="drawer-comments-list" class="comment-feed" style="margin-bottom:1.15rem;"></div>
-        <form id="drawer-comment-form" class="form-panel" style="padding:1rem 1.1rem;">
+      <div id="detail-drawer-body" style="display:flex;flex-direction:column;gap:1.1rem;"></div>
+      <div style="border-top:1px solid var(--hairline);padding-top:1.1rem;">
+        <h3 style="margin:0 0 0.85rem;font-family:var(--font-display);font-size:1.02rem;">${escapeHtml(t.drawerCommentsTitle)}</h3>
+        <div id="drawer-comments-list" class="comment-feed" style="margin-bottom:1.1rem;"></div>
+        <form id="drawer-comment-form" class="form-panel" style="padding:1rem;">
           <input type="text" name="website" tabindex="-1" autocomplete="off" style="display:none;">
           <div class="field-row">
-            <div class="field-group">
-              <label>${escapeHtml(t.commAuthorLabel)}</label>
-              <input name="author" class="field-input" maxlength="32" placeholder="${escapeAttr(t.commAuthorPh)}">
-            </div>
-            <div class="field-group">
-              <label>${escapeHtml(t.commTagLabel)}</label>
-              <select name="tag" class="field-select">
-                ${t.commTags.map((tg) => `<option value="${escapeAttr(tg.v)}">${escapeHtml(tg.l)}</option>`).join('')}
-              </select>
-            </div>
+            <div class="field-group"><label>${escapeHtml(t.commAuthorLabel)}</label><input name="author" class="field-input" maxlength="32" placeholder="${escapeAttr(t.commAuthorPh)}"></div>
+            <div class="field-group"><label>${escapeHtml(t.commTagLabel)}</label><select name="tag" class="field-select">${t.commTags.map((tg) => `<option value="${escapeAttr(tg.v)}">${escapeHtml(tg.l)}</option>`).join('')}</select></div>
           </div>
-          <div class="field-group">
-            <textarea name="body" class="field-textarea" maxlength="600" required placeholder="${escapeAttr(t.commBodyPh)}"></textarea>
-          </div>
+          <div class="field-group"><textarea name="body" class="field-textarea" maxlength="600" required placeholder="${escapeAttr(t.commBodyPh)}"></textarea></div>
           <button type="submit" class="btn btn-primary" style="width:100%;padding:0.55rem 1rem;font-size:0.86rem;">${escapeHtml(t.drawerPostBtn)}</button>
           <div id="drawer-comment-status" class="form-status" aria-live="polite"></div>
         </form>
@@ -698,23 +548,16 @@ function renderIndexHomeBody(code) {
     </div>
   </div>
 
-  <script id="index-payload" type="application/json">${payload}</script>`;
+  <script id="bench-payload" type="application/json">${payload}</script>`;
 }
 
 function renderSidebarGroups(locale, currentUrl) {
   return locale.sidebar
     .map(
-      (group) => `
+      (g) => `
       <div class="sidebar-group">
-        <h3 class="sidebar-group-title">${escapeHtml(group.title)}</h3>
-        <ul class="sidebar-list">
-          ${group.items
-            .map(
-              (item) =>
-                `<li><a href="${item.href}"${item.href === currentUrl ? ' aria-current="page"' : ''}>${escapeHtml(item.label)}</a></li>`
-            )
-            .join('')}
-        </ul>
+        <h3 class="sidebar-group-title">${escapeHtml(g.title)}</h3>
+        <ul class="sidebar-list">${g.items.map((it) => `<li><a href="${it.href}"${it.href === currentUrl ? ' aria-current="page"' : ''}>${escapeHtml(it.label)}</a></li>`).join('')}</ul>
       </div>`
     )
     .join('');
@@ -723,92 +566,35 @@ function renderSidebarGroups(locale, currentUrl) {
 function renderDocBody(locale, page) {
   const sidebarHtml = renderSidebarGroups(locale, page.url);
   const tocHtml = page.toc?.length
-    ? `
-    <aside class="docs-toc" aria-label="${escapeAttr(locale.ui.tocTitle)}">
-      <h2 class="toc-title">${escapeHtml(locale.ui.tocTitle)}</h2>
-      <ul class="toc-list">
-        ${page.toc.map((t) => `<li><a href="#${t.id}">${escapeHtml(t.label)}</a></li>`).join('')}
-      </ul>
-    </aside>`
+    ? `<aside class="docs-toc" aria-label="${escapeAttr(locale.ui.tocTitle)}"><h2 class="toc-title">${escapeHtml(locale.ui.tocTitle)}</h2><ul class="toc-list">${page.toc.map((t) => `<li><a href="#${t.id}">${escapeHtml(t.label)}</a></li>`).join('')}</ul></aside>`
     : '<div></div>';
-
   const pagerHtml =
     page.prev || page.next
-      ? `
-      <nav class="article-pager" aria-label="Pagination">
-        ${
-          page.prev
-            ? `<a class="pager-link" href="${page.prev.href}"><span class="pager-dir">← ${escapeHtml(locale.ui.prev)}</span><span class="pager-title">${escapeHtml(page.prev.label)}</span></a>`
-            : ''
-        }
-        ${
-          page.next
-            ? `<a class="pager-link is-next" href="${page.next.href}"><span class="pager-dir">${escapeHtml(locale.ui.next)} →</span><span class="pager-title">${escapeHtml(page.next.label)}</span></a>`
-            : ''
-        }
-      </nav>`
+      ? `<nav class="article-pager" aria-label="Pagination">${page.prev ? `<a class="pager-link" href="${page.prev.href}"><span class="pager-dir">← ${escapeHtml(locale.ui.prev)}</span><span class="pager-title">${escapeHtml(page.prev.label)}</span></a>` : ''}${page.next ? `<a class="pager-link is-next" href="${page.next.href}"><span class="pager-dir">${escapeHtml(locale.ui.next)} →</span><span class="pager-title">${escapeHtml(page.next.label)}</span></a>` : ''}</nav>`
       : '';
 
   return `
-  <div class="mobile-docs-nav">
-    <div class="container">
-      <button type="button" id="mobile-docs-toggle" class="mobile-docs-toggle" aria-expanded="false" aria-controls="mobile-docs-panel">
-        <span>${escapeHtml(locale.ui.docsNavLabel)}</span>
-        ${ICONS.chevronDown}
-      </button>
-      <div id="mobile-docs-panel" class="mobile-docs-panel">
-        ${sidebarHtml}
-      </div>
-    </div>
-  </div>
-
+  <div class="mobile-docs-nav"><div class="container">
+    <button type="button" id="mobile-docs-toggle" class="mobile-docs-toggle" aria-expanded="false" aria-controls="mobile-docs-panel"><span>${escapeHtml(locale.ui.docsNavLabel)}</span>${ICONS.chevronDown}</button>
+    <div id="mobile-docs-panel" class="mobile-docs-panel">${sidebarHtml}</div>
+  </div></div>
   <main id="main-content" class="container docs-shell">
-    <aside class="docs-sidebar" aria-label="${escapeAttr(locale.ui.docsNavLabel)}">
-      ${sidebarHtml}
-    </aside>
-
-    <article class="docs-article">
-      <span class="article-kicker">${escapeHtml(page.kicker)}</span>
-      <h1>${escapeHtml(page.title)}</h1>
-      <p class="article-lead">${escapeHtml(page.lead)}</p>
-      ${page.body}
-      ${pagerHtml}
-    </article>
-
+    <aside class="docs-sidebar" aria-label="${escapeAttr(locale.ui.docsNavLabel)}">${sidebarHtml}</aside>
+    <article class="docs-article"><span class="article-kicker">${escapeHtml(page.kicker)}</span><h1>${escapeHtml(page.title)}</h1><p class="article-lead">${escapeHtml(page.lead)}</p>${page.body}${pagerHtml}</article>
     ${tocHtml}
   </main>`;
 }
 
 function renderNotFound(cssFile, jsFile) {
   const locale = LOCALES.zh;
-  const bodyHtml = `
-  <main id="main-content" class="container notfound-wrap">
-    <div class="notfound-code">ERROR 404 · PAGE NOT FOUND</div>
-    <h1>页面未找到</h1>
-    <p>你访问的路由不存在或已移动。可以返回首页继续浏览 AI 硬件与本地开源模型排行榜。</p>
-    <div class="hero-actions" style="justify-content:center;">
-      <a class="btn btn-primary" href="/">返回中文首页</a>
-      <a class="btn btn-secondary" href="/en/">English Home</a>
-    </div>
-  </main>`;
-
-  return renderDocument({
-    locale,
-    metaTitle: '404 | AgentPCB',
-    description: 'Page not found on AgentPCB.',
-    url: '/404.html',
-    altUrl: '/en/',
-    bodyHtml,
-    cssFile,
-    jsFile,
-  });
+  const bodyHtml = `<main id="main-content" class="container notfound-wrap"><div class="notfound-code">ERROR 404 · PAGE NOT FOUND</div><h1>页面未找到</h1><p>返回首页查看 AI 硬件与本地开源模型实测天梯。</p><div class="hero-actions" style="justify-content:center;"><a class="btn btn-primary" href="/">返回中文首页</a><a class="btn btn-secondary" href="/en/">English Home</a></div></main>`;
+  return renderDocument({ locale, metaTitle: '404 | AgentPCB Lab', description: 'Not found', url: '/404.html', altUrl: '/en/', bodyHtml, cssFile, jsFile });
 }
 
 function build() {
   fs.rmSync(DIST, { recursive: true, force: true });
   ensureDir(DIST);
   ensureDir(path.join(DIST, 'assets'));
-
   copyDir(path.join(ROOT, 'public'), DIST);
 
   const cssContent = fs.readFileSync(path.join(ROOT, 'src/styles/main.css'), 'utf8');
@@ -827,14 +613,11 @@ function build() {
     const outPath = code === 'zh' ? 'index.html' : 'en/index.html';
     const html = renderDocument({
       locale,
-      metaTitle:
-        code === 'zh'
-          ? 'AgentPCB — AI 硬件算力与本地开源模型实战榜'
-          : 'AgentPCB — AI Hardware, Compute & Local Open-Model Index',
+      metaTitle: code === 'zh' ? 'AgentPCB Lab — AI 硬件算力与本地开源模型实测天梯 (2026)' : 'AgentPCB Lab — AI Hardware & Local Open-Model Benchmarks (2026)',
       description: locale.siteDesc,
       url,
       altUrl,
-      bodyHtml: renderIndexHomeBody(code),
+      bodyHtml: renderBenchmarkHome(code),
       cssFile,
       jsFile,
     });
@@ -847,16 +630,7 @@ function build() {
   for (const code of ['zh', 'en']) {
     const locale = LOCALES[code];
     for (const page of PAGES[code]) {
-      const html = renderDocument({
-        locale,
-        metaTitle: page.metaTitle,
-        description: page.description,
-        url: page.url,
-        altUrl: page.altUrl,
-        bodyHtml: renderDocBody(locale, page),
-        cssFile,
-        jsFile,
-      });
+      const html = renderDocument({ locale, metaTitle: page.metaTitle, description: page.description, url: page.url, altUrl: page.altUrl, bodyHtml: renderDocBody(locale, page), cssFile, jsFile });
       const dest = path.join(DIST, page.outPath);
       ensureDir(path.dirname(dest));
       fs.writeFileSync(dest, html);
@@ -865,19 +639,10 @@ function build() {
   }
 
   fs.writeFileSync(path.join(DIST, '404.html'), renderNotFound(cssFile, jsFile));
-
-  const today = new Date().toISOString().slice(0, 10);
-  const sitemapXml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemapUrls
-    .map((u) => `  <url><loc>${u}</loc><lastmod>${today}</lastmod></url>`)
-    .join('\n')}\n</urlset>\n`;
+  const sitemapXml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemapUrls.map((u) => `  <url><loc>${u}</loc><lastmod>${DATA_UPDATED}</lastmod></url>`).join('\n')}\n</urlset>\n`;
   fs.writeFileSync(path.join(DIST, 'sitemap.xml'), sitemapXml);
-  fs.writeFileSync(
-    path.join(DIST, 'robots.txt'),
-    `User-agent: *\nAllow: /\nSitemap: ${SITE_ORIGIN}/sitemap.xml\n`
-  );
-
-  console.log(`Built ${sitemapUrls.length} pages (+ 404.html, sitemap.xml, robots.txt) -> dist/`);
-  console.log(`Assets: /assets/${cssFile}, /assets/${jsFile}`);
+  fs.writeFileSync(path.join(DIST, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${SITE_ORIGIN}/sitemap.xml\n`);
+  console.log(`Built ${sitemapUrls.length} pages -> dist/ (${cssFile}, ${jsFile})`);
 }
 
 build();
