@@ -3305,3 +3305,300 @@ button {
 .chart-panel-head h2 {
   white-space: nowrap;
 }
+
+/* ==========================================================================
+   Separated Compute Index & AI Model Index Controls, Dual Pricing & Skill Badges
+   ========================================================================== */
+
+.masthead-jumps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+}
+
+.jump-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.45rem 0.85rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--hairline-strong);
+  background: var(--bg-surface);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.jump-chip:hover {
+  background: var(--bg-hover);
+  border-color: var(--accent-primary);
+}
+
+.jump-chip.is-primary {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: hsl(42 30% 97%);
+}
+
+[data-theme="dark"] .jump-chip.is-primary {
+  color: hsl(156 20% 7%);
+}
+
+.jump-chip.is-copper {
+  background: var(--accent-copper-soft);
+  border-color: var(--accent-copper);
+  color: var(--accent-copper);
+}
+
+.index-sec-head {
+  margin-bottom: 1.15rem;
+}
+
+.index-sec-head .eyebrow {
+  margin-bottom: 0.4rem;
+}
+
+.index-sec-head-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem 1.5rem;
+}
+
+.tier-pill-group,
+.filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.filter-pill {
+  padding: 0.36rem 0.72rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--hairline);
+  background: var(--bg-surface);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.filter-pill:hover {
+  color: var(--ink-primary);
+  background: var(--bg-hover);
+}
+
+.filter-pill.is-active {
+  background: var(--ink-primary);
+  border-color: var(--ink-primary);
+  color: var(--bg-canvas);
+}
+
+.subtable-block {
+  margin-top: 1.85rem;
+}
+
+.subtable-head {
+  margin-bottom: 0.75rem;
+}
+
+.subtable-head h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.12rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.filter-subbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.65rem 1rem;
+  margin-bottom: 0.9rem;
+  padding: 0.75rem 0.9rem;
+  background: var(--bg-recessed);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+}
+
+.legend-swatch.is-open-solid {
+  background: var(--accent-copper);
+}
+
+.ladder-fill.is-open {
+  background: var(--accent-copper);
+}
+
+.dual-price-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  line-height: 1.3;
+}
+
+.dual-price-main {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+  white-space: nowrap;
+}
+
+.dual-price-sub {
+  font-family: var(--font-mono);
+  font-size: 0.69rem;
+  color: var(--ink-muted);
+}
+
+.skill-badge {
+  display: inline-block;
+  padding: 0.18rem 0.48rem;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.71rem;
+  font-weight: 600;
+  background: var(--accent-primary-soft);
+  color: var(--accent-primary);
+  line-height: 1.35;
+}
+
+.skill-badge.is-open {
+  background: var(--accent-copper-soft);
+  color: var(--accent-copper);
+}
+
+.brand-chip {
+  display: inline-block;
+  padding: 0.08rem 0.36rem;
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  background: var(--bg-recessed);
+  color: var(--ink-secondary);
+  margin-right: 0.35rem;
+  vertical-align: middle;
+}
+
+.brand-chip.is-nvidia { background: hsla(156, 60%, 24%, 0.12); color: var(--accent-primary); }
+.brand-chip.is-amd { background: hsla(8, 66%, 45%, 0.12); color: hsl(8 64% 40%); }
+.brand-chip.is-apple { background: hsla(220, 12%, 35%, 0.12); color: var(--ink-primary); }
+.brand-chip.is-huawei { background: var(--accent-copper-soft); color: var(--accent-copper); }
+
+[data-theme="dark"] .brand-chip.is-amd { color: hsl(8 75% 68%); }
+
+@media (max-width: 760px) {
+  .filter-subbar {
+    padding: 0.65rem;
+  }
+  .masthead-jumps {
+    width: 100%;
+  }
+  .chart-panel-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+  }
+  .chart-panel-head h2 {
+    white-space: normal;
+  }
+}
+
+.scatter-wrap {
+  flex: 0 0 auto;
+}
+
+.scatter-insights {
+  flex: 1;
+  justify-content: flex-start;
+}
+
+.scatter-svg text {
+  paint-order: stroke;
+  stroke: var(--bg-surface);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.lb-table th,
+.lb-table td {
+  padding: 0.62rem 0.65rem;
+}
+
+.lb-table td:nth-child(2) {
+  min-width: 210px;
+}
+
+.lb-table .item-title-btn {
+  text-align: left;
+  line-height: 1.3;
+}
+
+.table-expand-row {
+  display: flex;
+  justify-content: center;
+  padding: 0.85rem;
+  border-top: 1px solid var(--hairline);
+  background: var(--bg-surface);
+}
+
+.lb-mobile-cards {
+  display: none;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.lb-mcard-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0.65rem 0;
+  padding: 0.55rem 0.6rem;
+  background: var(--bg-canvas);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+}
+
+.m-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 0.14rem;
+  min-width: 0;
+}
+
+.m-metric-k {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  color: var(--ink-muted);
+  text-transform: uppercase;
+}
+
+.m-metric-v {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 860px) {
+  .lb-mobile-cards {
+    display: flex;
+  }
+}
+
+@media (max-width: 480px) {
+  .lb-mcard-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+

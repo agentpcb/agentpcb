@@ -5,9 +5,11 @@ import { fileURLToPath } from 'node:url';
 import { LOCALES, PAGES } from '../src/content/site-data.mjs';
 import {
   DATA_UPDATED,
+  COMPUTE_METRICS,
+  MODEL_METRICS,
   BENCH_WORKLOADS,
   COMPUTE_HARDWARE,
-  OPEN_MODELS,
+  AI_MODELS,
   EDGE_HARDWARE,
   EDITORIAL_REVIEWS,
   PK_PRESETS,
@@ -163,143 +165,249 @@ function renderDocument({ locale, metaTitle, description, url, altUrl, bodyHtml,
 function renderBenchmarkHome(code) {
   const isZh = code === 'zh';
   const payload = JSON.stringify({
+    computeMetrics: COMPUTE_METRICS,
+    modelMetrics: MODEL_METRICS,
     workloads: BENCH_WORKLOADS,
     compute: COMPUTE_HARDWARE,
-    models: OPEN_MODELS,
+    models: AI_MODELS,
     edge: EDGE_HARDWARE,
     presets: PK_PRESETS,
   }).replace(/</g, '\\u003c');
 
+  const dcCount = COMPUTE_HARDWARE.filter((x) => x.tier === 'datacenter').length;
+  const dtCount = COMPUTE_HARDWARE.filter((x) => x.tier !== 'datacenter').length;
+  const closedCount = AI_MODELS.filter((x) => x.weights === 'closed').length;
+  const openCount = AI_MODELS.filter((x) => x.weights === 'open').length;
+  const cnModelCount = AI_MODELS.filter((x) => x.origin === 'china').length;
+  const localModelCount = AI_MODELS.filter((x) => x.localRunnable).length;
+
   const t = isZh
     ? {
         kicker1: `数据校准：${DATA_UPDATED}`,
-        kicker2: '基准来源：llama-bench · Apple MLX · LLMCheck · llm-speed · GPUwerk',
-        title: 'AI 本地算力硬件与开源模型实测天梯',
-        sub: '只看真实生成速度（tok/s）、显存带宽与 2026 年底最新成交价。每一条数据都严格区分「实测日志」与「带宽估算」，帮你避开 TFLOPS 营销陷阱，看清 Qwen4-35B-A3B、Qwen3-32B、DeepSeek V4.1 与主流算力主机的真实差距。',
-        legMeasured: '实测（附原始日志来源）',
-        legEst: '带宽估算（暂缺直接日志）',
-        chart1Title: '生成速度实测天梯 (Decode tok/s)',
-        chart1Sub: '点击任意硬件打开完整评测卡',
-        chart2Title: '价格 × 速度象限图',
-        chart2Sub: '本地可买整机 / 独显',
-        reviewsEyebrow: 'FEATURED ANALYSIS · 深度横评结论',
-        reviewsHeading: '三篇先看懂 2026 年底本地算力格局的实测结论',
-        reviewsAction: '打开两两对比',
-        dbEyebrow: 'SEPARATED BENCHMARK DATABASE',
-        dbHeading: '分品类评测数据库（不混排、同维可比）',
-        dbLead: '严格按硬件形态与评估维度分表：算力主机看带宽与实测 tok/s，开源模型看激活参数与显存门槛，边缘开发板看功耗与生态。',
-        dbTabs: [
-          { id: 'compute', label: `本地算力主机 & 显卡 (${COMPUTE_HARDWARE.length})` },
-          { id: 'models', label: `2026 本地开源模型 (${OPEN_MODELS.length})` },
-          { id: 'edge', label: `边缘 AI & 深圳开源板 (${EDGE_HARDWARE.length})` },
+        kicker2: '独立双轨评测 · 芯片算力口径（NVIDIA / AMD / Apple / 昇腾）× 模型评测体系（Artificial Analysis v5.1 / Arena / Terminal-Bench）',
+        title: 'AI 算力芯片与全球大模型独立排行榜',
+        sub: '算力榜与模型榜完全分离：上方专注芯片本身的 PFLOPS / TOPS 算力、BF16 稠密 TFLOPS、显存带宽与国际 USD / 国内 CNY 双轨价；下方参考 Artificial Analysis v5.1 与 LMArena 体系，独立评测全球顶尖闭源旗舰与开源大模型的综合智力、编程、科学推理与 API 成本。',
+        jumpCompute: `01 算力芯片榜 (${COMPUTE_HARDWARE.length} 款芯片)`,
+        jumpModels: `02 大模型能力榜 (${AI_MODELS.length} 款模型)`,
+        jumpPk: '两两硬核对比',
+
+        // Section 01: Compute
+        cEyebrow: '01 / AI COMPUTE & GPU LEADERBOARD · 算力硬件独立榜',
+        cHeading: 'AI 算力芯片天梯：PFLOPS / TOPS、显存带宽与国际/国内双轨价',
+        cChart1Title: '算力指标天梯排行',
+        cChart1Sub: '点击任意芯片打开完整规格与实测评测卡',
+        cChart2Title: '算力 × 价格象限图',
+        cChart2Sub: '左上角 = 单位价格算力更高',
+        cTiers: [
+          { id: 'datacenter', label: `数据中心算力卡 (${dcCount})` },
+          { id: 'desktop', label: `消费级独显 & 工作站 (${dtCount})` },
+          { id: 'all', label: `全品类 Top 14` },
         ],
-        searchPh: '搜索型号、模型或关键词...',
-        sorts: [
-          { id: 'qwen4', label: '按 Qwen4-35B 速度排序' },
-          { id: 'qwen32', label: '按 Qwen3-32B 稠密速度' },
-          { id: 'bw', label: '按内存带宽 (GB/s)' },
-          { id: 'mem', label: '按显存 / 统一内存容量' },
-          { id: 'price', label: '按参考价从低到高' },
+        cTableHeading: '全量 AI 算力芯片参数与双轨价格总表',
+        cBrands: [
+          { id: 'all', label: '全部品牌' },
+          { id: 'NVIDIA', label: 'NVIDIA' },
+          { id: 'AMD', label: 'AMD' },
+          { id: 'Apple', label: 'Apple' },
+          { id: 'Huawei', label: '华为昇腾' },
+        ],
+        cTableTiers: [
+          { id: 'all', label: '全部级别' },
+          { id: 'datacenter', label: '数据中心卡' },
+          { id: 'consumer', label: '消费级独显' },
+          { id: 'workstation', label: '工作站 / 桌面主机' },
+        ],
+        cSearchPh: '搜芯片型号：B200 / H100 / MI355X / 5090 / 9070 XT...',
+        cSorts: [
+          { id: 'peakTops', label: '按峰值 AI 算力 (P / TOPS)' },
+          { id: 'bf16Tflops', label: '按 BF16 稠密算力 (TFLOPS)' },
+          { id: 'bandwidthGbs', label: '按显存带宽 (GB/s)' },
+          { id: 'memoryGb', label: '按显存容量 (GB)' },
+          { id: 'priceAsc', label: '按国际参考价从低到高' },
           { id: 'votes', label: '按社区赞同数' },
         ],
-        pkEyebrow: 'HEAD-TO-HEAD COMPARISON',
-        pkHeading: '两两硬核对比：同屏看清四项基准与评分差距',
-        pkCopy: '复制 X 对比文案',
+
+        // Section 02: AI Models
+        mEyebrow: '02 / AI MODEL BENCHMARK INDEX · 大模型能力独立榜',
+        mHeading: '全球大模型综合能力排行榜（闭源旗舰 × 开源权重）',
+        mLead: '参考 Artificial Analysis Intelligence Index v5.1（9 项综合测试）、LMArena 盲测偏好、Terminal-Bench 4.1 编程与 ARC-AGI-2 科学推理，标明每个模型的「核心领跑技能」、API 单价与开源私有化门槛。',
+        mLegClosed: '闭源旗舰 API (Proprietary)',
+        mLegOpen: '开源权重 (Open Weights)',
+        mChart1Title: '大模型能力天梯排行',
+        mChart1Sub: '点击任意模型查看能力分项与部署建议',
+        mChart2Title: '智力 × API 单价帕累托前沿',
+        mChart2Sub: '横轴为混合单价 ($/1M 对数) · 左上角最值',
+        mFilters: [
+          { id: 'all', label: `全部模型 (${AI_MODELS.length})` },
+          { id: 'closed', label: `闭源旗舰 (${closedCount})` },
+          { id: 'open', label: `开源权重 (${openCount})` },
+          { id: 'china', label: `国产模型 (${cnModelCount})` },
+          { id: 'local', label: `消费级本地可跑 (${localModelCount})` },
+        ],
+        mSearchPh: '搜模型名、厂商或技能：Claude / GPT / Kimi / DeepSeek / MIT...',
+        mSorts: [
+          { id: 'aaIndex', label: '按 AA 综合智力 v5.1' },
+          { id: 'coding', label: '按编程与 Agent 能力' },
+          { id: 'reasoning', label: '按科学推理与数学' },
+          { id: 'priceAsc', label: '按 API 单价从低到高' },
+          { id: 'votes', label: '按社区赞同数' },
+        ],
+
+        // Section 03: Reviews & PK
+        reviewsEyebrow: 'EDITORIAL BRIEFING · 2026-12 深度横评结论',
+        reviewsHeading: '三分钟看懂当前算力芯片与大模型格局',
+        reviewsAction: '打开对应硬件对比',
+        pkEyebrow: 'HEAD-TO-HEAD HARDWARE COMPARE',
+        pkHeading: '算力芯片两两硬核对比：TOPS / BF16 / 带宽 / 国际国内双轨价同屏看清',
+        pkCopy: '复制对比摘要发 X',
+
+        // Section 04: Edge
+        edgeEyebrow: '03 / EDGE AI & SHENZHEN OPEN HARDWARE',
+        edgeHeading: '边缘 AI 模组与深圳开源开发板（独立小表）',
+        edgeLead: '端侧开发板与算力卡完全分表，按 INT8 TOPS、整机功耗与深圳现货价客观对比。',
+
+        // Section 05: Methodology & Community
         commEyebrow: 'METHODOLOGY & COMMUNITY LOGS',
         commHeading: '评测口径说明与社区实测日志投稿',
-        methodHtml: `<strong>为什么我们严格区分「实测」与「估算」？</strong>市面上大量 AI 硬件对比站拿理论带宽乘个系数直接当实测速度，忽略了驱动后端（如 Strix Halo 下 Vulkan 远快于早期 HIP）、KV Cache 显存占用与 MoE 激活参数差异。本站优先引用 <code>llama-bench</code>、<code>Apple MLX</code>、<code>LLMCheck</code>、<code>llm-speed.com</code> 与 <code>GPUwerk</code> 的公开原始测试日志并标注来源；尚未收集到直接日志的组合一律明确标为「估算」，欢迎机主在下方提交你的实测命令与结果替换估算值。`,
-        commFormTitle: '提交你的实测跑分 / 使用评价',
-        commFormSub: '免登录直连数据库，欢迎贴出硬件型号 + 量化格式 + 实测 tok/s。',
-        commItemLabel: '对应硬件 / 模型',
+        methodHtml: `<strong>口径透明声明：</strong>(1) <strong>算力芯片榜</strong>同时列出「厂商峰值 AI 算力（含稀疏/FP4 标称 TOPS/PFLOPS）」与「无水分 BF16/FP16 稠密 TFLOPS」及显存带宽，并严格并列标注国际 MSRP/云租价（USD）与国内行货/合规渠道行情（CNY）；(2) <strong>大模型能力榜</strong>与算力榜完全解耦，核心总分引自 <code>Artificial Analysis Intelligence Index v5.1</code>（2026-12-21 校准），并结合 <code>Arena.ai</code>、<code>Terminal-Bench 4.1</code> 与 <code>LiveBench 2.0</code> 标出各模型领跑技能。欢迎社区机主和开发者在下方补充实测日志或纠错。`,
+        commFormTitle: '提交实测数据 / 选型评价',
+        commFormSub: '免登录直连数据库，支持对任意算力卡或大模型发表实测与避坑提醒。',
+        commItemLabel: '评价对象（算力卡 / 大模型）',
         commAuthorLabel: '昵称',
-        commAuthorPh: '如：深圳极客 / 某机主',
-        commTagLabel: '类型',
+        commAuthorPh: '如：深圳极客 / 算力采购',
+        commTagLabel: '标签',
         commTags: [
-          { v: 'benchmark', l: '实测日志' },
+          { v: 'benchmark', l: '实测数据' },
           { v: 'review', l: '使用评价' },
-          { v: 'warning', l: '避坑提醒' },
+          { v: 'warning', l: '行情/避坑' },
           { v: 'question', l: '选型咨询' },
         ],
         commBodyLabel: '实测内容 / 观点',
-        commBodyPh: '例如：RTX 5090 + llama.cpp b8189 跑 Qwen3-32B Q4_K_M 实测 69.8 t/s...',
-        commBtn: '发布实测 / 留言',
-        subTitle: '数据纠错 / 申请收录新硬件或模型',
-        subSub: '发现价格变动、新发布的迷你主机或开源模型？提交后核实入库。',
-        subName: '硬件 / 模型名称',
-        subNamePh: '如：Minisforum MS-S1 Max / Qwen4 新权重',
+        commBodyPh: '例如：实测 B200 / RTX 5090D 行情，或 Claude Opus 5.6 / DeepSeek V4.1 真实使用体验...',
+        commBtn: '发布记录',
+        subTitle: '价格行情纠错 / 申请收录新型号',
+        subSub: '发现显卡涨跌、新算力卡或新模型发布？提交后核实入库。',
+        subName: '芯片 / 模型名称',
+        subNamePh: '如：NVIDIA B300 / 昇腾 910C / 新模型',
         subCat: '分类',
-        subPrice: '最新价格 / 实测速度',
-        subPricePh: '如：¥21,999 或 115 tok/s',
-        subUrl: '来源链接（GitHub / 评测帖，选填）',
-        subNote: '详细说明（测试环境、后端、量化级别等）',
+        subPrice: '最新价格 / 核心算力或跑分',
+        subPricePh: '如：¥26,500 或 AA v5.1 62分',
+        subUrl: '来源链接（官网 / 评测页，选填）',
+        subNote: '详细说明（测试精度、渠道行情、版本信息等）',
         subBtn: '提交核实',
         drawerCommentsTitle: '社区实测记录与讨论',
-        drawerPostBtn: '提交该硬件实测 / 评论',
+        drawerPostBtn: '发表评价 / 实测日志',
       }
     : {
         kicker1: `DATA VERIFIED: ${DATA_UPDATED}`,
-        kicker2: 'Sources: llama-bench · Apple MLX · LLMCheck · llm-speed · GPUwerk',
-        title: 'AI Local Hardware & Open-Model Benchmarks',
-        sub: 'Real decode speeds (tok/s), memory bandwidth, and late-2026 street prices—strictly separating verified lab/community measurements from bandwidth estimates across Qwen4-35B-A3B, Qwen3-32B, DeepSeek V4.1, and Gemma 4 31B.',
-        legMeasured: 'Measured (cited raw log)',
-        legEst: 'Bandwidth Est. (awaiting direct run)',
-        chart1Title: 'Measured Decode Speed Ladder (tok/s)',
-        chart1Sub: 'Click any bar for full review sheet',
-        chart2Title: 'Price vs. Decode Speed Quadrant',
-        chart2Sub: 'Buyable desktop rigs & GPUs (Top-left = Best Value)',
-        reviewsEyebrow: 'FEATURED ANALYSIS',
-        reviewsHeading: 'Key Late-2026 Local Hardware Takeaways',
-        reviewsAction: 'Open Head-to-Head',
-        dbEyebrow: 'SEPARATED BENCHMARK DATABASE',
-        dbHeading: 'Category-Separated Spec & Benchmark Tables',
-        dbLead: 'Apples compared strictly to apples: compute rigs by real tok/s and bandwidth, open models by active params and VRAM, edge maker kits by TOPS and watts.',
-        dbTabs: [
-          { id: 'compute', label: `Compute & GPUs (${COMPUTE_HARDWARE.length})` },
-          { id: 'models', label: `2026 Open Models (${OPEN_MODELS.length})` },
-          { id: 'edge', label: `Edge & Maker Kits (${EDGE_HARDWARE.length})` },
+        kicker2: 'Separated Dual Index · Hardware Compute (NVIDIA / AMD / Apple / Ascend) × AI Models (Artificial Analysis v5.1 / Arena)',
+        title: 'AI Compute Silicon & Global Model Benchmarks',
+        sub: 'Strictly separated into two independent leaderboards: Section 01 tracks raw GPU/accelerator PFLOPS, TOPS, dense BF16 TFLOPS, memory bandwidth, and Global USD vs. China CNY pricing; Section 02 tracks global frontier proprietary & open-weight AI models on Artificial Analysis Intelligence Index v5.1, coding, reasoning, and API economics.',
+        jumpCompute: `01 Compute Index (${COMPUTE_HARDWARE.length} Chips)`,
+        jumpModels: `02 AI Model Index (${AI_MODELS.length} Models)`,
+        jumpPk: 'Head-to-Head Compare',
+
+        cEyebrow: '01 / AI COMPUTE & GPU LEADERBOARD',
+        cHeading: 'AI Compute Silicon: PFLOPS / TOPS, Memory Bandwidth & Dual-Market Pricing',
+        cChart1Title: 'Compute Performance Ladder',
+        cChart1Sub: 'Click any chip for full spec sheet',
+        cChart2Title: 'Compute vs. Price Quadrant',
+        cChart2Sub: 'Top-left = Highest compute per dollar',
+        cTiers: [
+          { id: 'datacenter', label: `Datacenter GPUs (${dcCount})` },
+          { id: 'desktop', label: `Desktop & Workstation (${dtCount})` },
+          { id: 'all', label: `All Silicon Top 14` },
         ],
-        searchPh: 'Filter by chip, model, or keyword...',
-        sorts: [
-          { id: 'qwen4', label: 'Sort by Qwen4-35B Speed' },
-          { id: 'qwen32', label: 'Sort by Qwen3-32B Dense' },
-          { id: 'bw', label: 'Sort by Bandwidth (GB/s)' },
-          { id: 'mem', label: 'Sort by Memory Capacity' },
-          { id: 'price', label: 'Price: Low to High' },
-          { id: 'votes', label: 'Most Community Votes' },
+        cTableHeading: 'Complete AI Compute & GPU Database (Global USD vs. China CNY)',
+        cBrands: [
+          { id: 'all', label: 'All Brands' },
+          { id: 'NVIDIA', label: 'NVIDIA' },
+          { id: 'AMD', label: 'AMD' },
+          { id: 'Apple', label: 'Apple' },
+          { id: 'Huawei', label: 'Huawei Ascend' },
         ],
-        pkEyebrow: 'HEAD-TO-HEAD COMPARISON',
-        pkHeading: 'Side-by-Side Hardware Comparison',
+        cTableTiers: [
+          { id: 'all', label: 'All Tiers' },
+          { id: 'datacenter', label: 'Datacenter' },
+          { id: 'consumer', label: 'Consumer GPU' },
+          { id: 'workstation', label: 'Workstation / Mini' },
+        ],
+        cSearchPh: 'Search chip: B200 / H100 / MI355X / 5090 / 9070 XT...',
+        cSorts: [
+          { id: 'peakTops', label: 'Peak AI Compute (PFLOPS / TOPS)' },
+          { id: 'bf16Tflops', label: 'BF16 Dense (TFLOPS)' },
+          { id: 'bandwidthGbs', label: 'Memory Bandwidth (GB/s)' },
+          { id: 'memoryGb', label: 'Memory Capacity (GB)' },
+          { id: 'priceAsc', label: 'Global Price: Low to High' },
+          { id: 'votes', label: 'Community Votes' },
+        ],
+
+        mEyebrow: '02 / AI MODEL BENCHMARK INDEX',
+        mHeading: 'Global AI Model Leaderboard (Proprietary Frontier × Open Weights)',
+        mLead: 'Modeled on Artificial Analysis Intelligence Index v5.1, LMArena, Terminal-Bench 4.1, and ARC-AGI-2—highlighting each model’s leading specialty, API token price, and local deployment threshold.',
+        mLegClosed: 'Proprietary Frontier API',
+        mLegOpen: 'Open Weights',
+        mChart1Title: 'Model Intelligence Ladder',
+        mChart1Sub: 'Click any model for skill breakdown & deployment notes',
+        mChart2Title: 'Intelligence vs. API Price Frontier',
+        mChart2Sub: 'Log-scale blended $/1M · Top-left = Best Value',
+        mFilters: [
+          { id: 'all', label: `All Models (${AI_MODELS.length})` },
+          { id: 'closed', label: `Proprietary (${closedCount})` },
+          { id: 'open', label: `Open Weights (${openCount})` },
+          { id: 'china', label: `China Labs (${cnModelCount})` },
+          { id: 'local', label: `Local Consumer GPU (${localModelCount})` },
+        ],
+        mSearchPh: 'Search model, lab, or skill: Claude / GPT / Kimi / DeepSeek / MIT...',
+        mSorts: [
+          { id: 'aaIndex', label: 'AA Intelligence Index v5.1' },
+          { id: 'coding', label: 'Coding & Agentic Score' },
+          { id: 'reasoning', label: 'Science & Math Reasoning' },
+          { id: 'priceAsc', label: 'API Price: Low to High' },
+          { id: 'votes', label: 'Community Votes' },
+        ],
+
+        reviewsEyebrow: 'EDITORIAL BRIEFING · DEC 2026',
+        reviewsHeading: 'Key Compute & Model Landscape Takeaways',
+        reviewsAction: 'Open Hardware PK',
+        pkEyebrow: 'HEAD-TO-HEAD HARDWARE COMPARE',
+        pkHeading: 'Side-by-Side Silicon Comparison (TOPS / BF16 / Bandwidth / Dual Pricing)',
         pkCopy: 'Copy Summary for X',
+
+        edgeEyebrow: '03 / EDGE AI & SHENZHEN OPEN HARDWARE',
+        edgeHeading: 'Edge AI Modules & Open Maker Boards',
+        edgeLead: 'Separated cleanly from datacenter GPUs: compared by INT8 TOPS, power draw, and global/China retail price.',
+
         commEyebrow: 'METHODOLOGY & COMMUNITY LOGS',
-        commHeading: 'Benchmark Methodology & Submit Your Measured Run',
-        methodHtml: `<strong>Why we separate Measured vs. Estimated:</strong> Naive bandwidth multipliers ignore backend gaps (e.g. Vulkan vs. early HIP on Strix Halo), KV-cache memory cliffs, and MoE active-parameter behavior. We prioritize cited public logs from <code>llama-bench</code>, <code>Apple MLX</code>, <code>LLMCheck</code>, <code>llm-speed.com</code>, and <code>GPUwerk</code>, and explicitly mark unmeasured pairs as <strong>EST.</strong> until a verified log is submitted.`,
-        commFormTitle: 'Post a Measured Log or Field Note',
-        commFormSub: 'No sign-up required. Include hardware, backend, quant, and tok/s.',
-        commItemLabel: 'Hardware / Model',
+        commHeading: 'Methodology & Community Submissions',
+        methodHtml: `<strong>Transparent Methodology:</strong> (1) Our <strong>Compute Index</strong> displays both vendor peak AI TOPS/PFLOPS (sparse FP4/FP8) and uninflated dense BF16/FP16 TFLOPS alongside memory bandwidth and dual USD/CNY pricing. (2) Our <strong>AI Model Index</strong> is strictly decoupled from hardware and cites <code>Artificial Analysis Intelligence Index v5.1</code> (Dec 21, 2026), <code>Arena.ai</code>, <code>Terminal-Bench 4.1</code>, and <code>LiveBench 2.0</code>.`,
+        commFormTitle: 'Post a Field Log or Review',
+        commFormSub: 'No sign-up required. Share hardware pricing, real runs, or model impressions.',
+        commItemLabel: 'Target (GPU / AI Model)',
         commAuthorLabel: 'Handle',
-        commAuthorPh: 'e.g. local_bench',
+        commAuthorPh: 'e.g. compute_eng',
         commTagLabel: 'Tag',
         commTags: [
-          { v: 'benchmark', l: 'Benchmark Log' },
+          { v: 'benchmark', l: 'Benchmark' },
           { v: 'review', l: 'Review' },
           { v: 'warning', l: 'Heads-up' },
           { v: 'question', l: 'Question' },
         ],
-        commBodyLabel: 'Benchmark Details / Comment',
-        commBodyPh: 'e.g. RTX 5090 + llama.cpp Q4_K_M on Qwen3-32B: 69.8 tok/s...',
+        commBodyLabel: 'Notes / Data',
+        commBodyPh: 'Share verified street prices, TOPS/tok-s tests, or real-world model comparisons...',
         commBtn: 'Post Log',
-        subTitle: 'Submit Correction / New Hardware or Model',
-        subSub: 'Spotted a price shift or want to add a verified run?',
-        subName: 'Hardware / Model Name',
-        subNamePh: 'e.g. Minisforum MS-S1 Max 128GB',
+        subTitle: 'Submit Price Update / New Chip or Model',
+        subSub: 'Spotted a street price shift or new release?',
+        subName: 'Chip / Model Name',
+        subNamePh: 'e.g. NVIDIA B300 / New Model',
         subCat: 'Category',
-        subPrice: 'Price or Measured Speed',
-        subPricePh: 'e.g. $3,499 or 115 tok/s',
-        subUrl: 'Log / Reference URL (optional)',
-        subNote: 'Test setup, runtime, quantization, or notes',
+        subPrice: 'Price or Score',
+        subPricePh: 'e.g. $5.50/hr or AA v5.1 62',
+        subUrl: 'Reference URL (optional)',
+        subNote: 'Details (precision, source, market notes)',
         subBtn: 'Submit for Review',
-        drawerCommentsTitle: 'Community Field Logs & Discussion',
-        drawerPostBtn: 'Post on This Hardware',
+        drawerCommentsTitle: 'Community Notes & Discussion',
+        drawerPostBtn: 'Post on This Entry',
       };
 
   return `
@@ -316,51 +424,159 @@ function renderBenchmarkHome(code) {
             <h1 class="lab-title">${escapeHtml(t.title)}</h1>
             <p class="lab-sub">${escapeHtml(t.sub)}</p>
           </div>
-          <div class="lab-legend">
-            <span class="legend-item"><span class="legend-swatch is-measured"></span>${escapeHtml(t.legMeasured)}</span>
-            <span class="legend-item"><span class="legend-swatch is-est"></span>${escapeHtml(t.legEst)}</span>
+          <div class="masthead-jumps">
+            <a class="jump-chip is-primary" href="#compute-index">${escapeHtml(t.jumpCompute)}</a>
+            <a class="jump-chip is-copper" href="#model-index">${escapeHtml(t.jumpModels)}</a>
+            <a class="jump-chip" href="#compare">${escapeHtml(t.jumpPk)}</a>
           </div>
         </div>
       </div>
     </section>
 
-    <section id="charts" class="charts-section">
+    <!-- ==================== SECTION 01: AI COMPUTE & GPU INDEX ==================== -->
+    <section id="compute-index" class="charts-section">
       <div class="container">
+        <div class="index-sec-head">
+          <span class="eyebrow">${escapeHtml(t.cEyebrow)}</span>
+          <h2 class="section-heading">${escapeHtml(t.cHeading)}</h2>
+        </div>
+
         <div class="workload-bar">
-          <div id="workload-tabs" class="workload-tabs" role="tablist">
-            ${BENCH_WORKLOADS.map(
-              (w, idx) =>
-                `<button type="button" class="wl-tab${idx === 0 ? ' is-active' : ''}" role="tab" aria-selected="${idx === 0 ? 'true' : 'false'}" data-wl="${escapeAttr(w.id)}">${escapeHtml(isZh ? w.labelZh : w.labelEn)}</button>`
+          <div id="compute-metric-tabs" class="workload-tabs" role="tablist">
+            ${COMPUTE_METRICS.map(
+              (m, idx) =>
+                `<button type="button" class="wl-tab${idx === 0 ? ' is-active' : ''}" role="tab" aria-selected="${idx === 0 ? 'true' : 'false'}" data-cmetric="${escapeAttr(m.id)}">${escapeHtml(isZh ? m.labelZh : m.labelEn)}</button>`
             ).join('')}
           </div>
-          <span id="workload-meta" class="workload-meta"></span>
+          <div id="compute-tier-tabs" class="tier-pill-group" role="tablist">
+            ${t.cTiers
+              .map(
+                (tr, idx) =>
+                  `<button type="button" class="filter-pill${idx === 0 ? ' is-active' : ''}" data-ctier="${escapeAttr(tr.id)}">${escapeHtml(tr.label)}</button>`
+              )
+              .join('')}
+          </div>
         </div>
+        <div id="compute-metric-meta" class="workload-meta" style="margin-bottom:0.9rem;"></div>
 
         <div class="chart-deck">
           <div class="chart-panel">
             <div class="chart-panel-head">
-              <h2>${escapeHtml(t.chart1Title)}</h2>
-              <span>${escapeHtml(t.chart1Sub)}</span>
+              <h2 id="compute-chart1-title">${escapeHtml(t.cChart1Title)}</h2>
+              <span>${escapeHtml(t.cChart1Sub)}</span>
             </div>
-            <div id="ladder-list" class="ladder-list"></div>
+            <div id="compute-ladder" class="ladder-list"></div>
           </div>
 
           <div class="chart-panel">
             <div class="chart-panel-head">
-              <h2>${escapeHtml(t.chart2Title)}</h2>
-              <span>${escapeHtml(t.chart2Sub)}</span>
+              <h2 id="compute-chart2-title">${escapeHtml(t.cChart2Title)}</h2>
+              <span id="compute-chart2-sub">${escapeHtml(t.cChart2Sub)}</span>
             </div>
             <div class="scatter-wrap">
-              <svg id="scatter-svg" class="scatter-svg" viewBox="0 0 440 310" role="img" aria-label="Price vs Speed Scatter Chart"></svg>
-              <div id="scatter-caption" class="scatter-caption"></div>
+              <svg id="compute-scatter-svg" class="scatter-svg" viewBox="0 0 440 300" role="img" aria-label="Compute vs Price Scatter Chart"></svg>
+              <div id="compute-scatter-caption" class="scatter-caption"></div>
             </div>
-            <div id="scatter-insights" class="scatter-insights"></div>
+            <div id="compute-insights" class="scatter-insights"></div>
           </div>
+        </div>
+
+        <!-- Full Compute Table (Directly inside Section 01, cleanly separated from Models) -->
+        <div class="subtable-block">
+          <div class="subtable-head">
+            <h3>${escapeHtml(t.cTableHeading)}</h3>
+          </div>
+          <div class="filter-subbar">
+            <div class="filter-group" id="compute-brand-pills">
+              ${t.cBrands.map((b, idx) => `<button type="button" class="filter-pill${idx === 0 ? ' is-active' : ''}" data-cbrand="${escapeAttr(b.id)}">${escapeHtml(b.label)}</button>`).join('')}
+            </div>
+            <div class="filter-group" id="compute-table-tier-pills">
+              ${t.cTableTiers.map((tr, idx) => `<button type="button" class="filter-pill${idx === 0 ? ' is-active' : ''}" data-ctabletier="${escapeAttr(tr.id)}">${escapeHtml(tr.label)}</button>`).join('')}
+            </div>
+            <div class="lb-right-tools">
+              <input id="compute-search" class="lb-search" type="search" placeholder="${escapeAttr(t.cSearchPh)}" aria-label="${escapeAttr(t.cSearchPh)}">
+              <select id="compute-sort" class="lb-select" aria-label="Sort Compute">
+                ${t.cSorts.map((s) => `<option value="${escapeAttr(s.id)}">${escapeHtml(s.label)}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div id="compute-table-container"></div>
         </div>
       </div>
     </section>
 
-    <section class="page-section page-section-alt" style="padding-block:2.5rem;">
+    <!-- ==================== SECTION 02: GLOBAL AI MODEL BENCHMARK INDEX ==================== -->
+    <section id="model-index" class="page-section page-section-alt" style="padding-block:2.75rem;">
+      <div class="container">
+        <div class="index-sec-head-row">
+          <div>
+            <span class="eyebrow" style="margin-bottom:0.4rem;">${escapeHtml(t.mEyebrow)}</span>
+            <h2 class="section-heading">${escapeHtml(t.mHeading)}</h2>
+            <p class="section-lead" style="margin-top:0.5rem;">${escapeHtml(t.mLead)}</p>
+          </div>
+          <div class="lab-legend">
+            <span class="legend-item"><span class="legend-swatch is-measured"></span>${escapeHtml(t.mLegClosed)}</span>
+            <span class="legend-item"><span class="legend-swatch is-open-solid"></span>${escapeHtml(t.mLegOpen)}</span>
+          </div>
+        </div>
+
+        <div class="workload-bar" style="margin-top:1.25rem;">
+          <div id="model-metric-tabs" class="workload-tabs" role="tablist">
+            ${MODEL_METRICS.map(
+              (m, idx) =>
+                `<button type="button" class="wl-tab${idx === 0 ? ' is-active' : ''}" role="tab" aria-selected="${idx === 0 ? 'true' : 'false'}" data-mmetric="${escapeAttr(m.id)}">${escapeHtml(isZh ? m.labelZh : m.labelEn)}</button>`
+            ).join('')}
+          </div>
+          <div id="model-filter-pills" class="tier-pill-group">
+            ${t.mFilters
+              .map(
+                (f, idx) =>
+                  `<button type="button" class="filter-pill${idx === 0 ? ' is-active' : ''}" data-mfilter="${escapeAttr(f.id)}">${escapeHtml(f.label)}</button>`
+              )
+              .join('')}
+          </div>
+        </div>
+        <div id="model-metric-meta" class="workload-meta" style="margin-bottom:0.9rem;"></div>
+
+        <div class="chart-deck">
+          <div class="chart-panel">
+            <div class="chart-panel-head">
+              <h2 id="model-chart1-title">${escapeHtml(t.mChart1Title)}</h2>
+              <span>${escapeHtml(t.mChart1Sub)}</span>
+            </div>
+            <div id="model-ladder" class="ladder-list"></div>
+          </div>
+
+          <div class="chart-panel">
+            <div class="chart-panel-head">
+              <h2>${escapeHtml(t.mChart2Title)}</h2>
+              <span>${escapeHtml(t.mChart2Sub)}</span>
+            </div>
+            <div class="scatter-wrap">
+              <svg id="model-scatter-svg" class="scatter-svg" viewBox="0 0 440 300" role="img" aria-label="Model Intelligence vs API Price Scatter Chart"></svg>
+              <div id="model-scatter-caption" class="scatter-caption"></div>
+            </div>
+            <div id="model-insights" class="scatter-insights"></div>
+          </div>
+        </div>
+
+        <!-- Full AI Model Comparison Table -->
+        <div class="subtable-block">
+          <div class="filter-subbar">
+            <div class="lb-right-tools" style="width:100%;justify-content:space-between;">
+              <input id="model-search" class="lb-search" style="flex:1;max-width:360px;" type="search" placeholder="${escapeAttr(t.mSearchPh)}" aria-label="${escapeAttr(t.mSearchPh)}">
+              <select id="model-sort" class="lb-select" aria-label="Sort Models">
+                ${t.mSorts.map((s) => `<option value="${escapeAttr(s.id)}">${escapeHtml(s.label)}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div id="model-table-container"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 03: EDITORIAL BRIEFING & HARDWARE PK ==================== -->
+    <section class="page-section" style="padding-block:2.5rem;">
       <div class="container">
         <div style="margin-bottom:1.35rem;">
           <span class="eyebrow" style="margin-bottom:0.45rem;">${escapeHtml(t.reviewsEyebrow)}</span>
@@ -381,37 +597,6 @@ function renderBenchmarkHome(code) {
             </article>`
           ).join('')}
         </div>
-      </div>
-    </section>
-
-    <section id="tables" class="page-section" style="padding-block:2.75rem;">
-      <div class="container">
-        <div class="section-header" style="margin-bottom:1.5rem;">
-          <div>
-            <span class="eyebrow" style="margin-bottom:0.45rem;">${escapeHtml(t.dbEyebrow)}</span>
-            <h2 class="section-heading">${escapeHtml(t.dbHeading)}</h2>
-          </div>
-          <p class="section-lead">${escapeHtml(t.dbLead)}</p>
-        </div>
-
-        <div class="lb-controls">
-          <div id="db-tabs" class="lb-tabs" role="tablist">
-            ${t.dbTabs
-              .map(
-                (tb, idx) =>
-                  `<button type="button" class="lb-tab${idx === 0 ? ' is-active' : ''}" data-db-tab="${escapeAttr(tb.id)}">${escapeHtml(tb.label)}</button>`
-              )
-              .join('')}
-          </div>
-          <div class="lb-right-tools">
-            <input id="db-search" class="lb-search" type="search" placeholder="${escapeAttr(t.searchPh)}" aria-label="${escapeAttr(t.searchPh)}">
-            <select id="db-sort" class="lb-select" aria-label="Sort">
-              ${t.sorts.map((s) => `<option value="${escapeAttr(s.id)}">${escapeHtml(s.label)}</option>`).join('')}
-            </select>
-          </div>
-        </div>
-
-        <div id="db-table-container"></div>
       </div>
     </section>
 
@@ -444,7 +629,22 @@ function renderBenchmarkHome(code) {
       </div>
     </section>
 
-    <section id="community" class="page-section" style="padding-block:2.75rem;">
+    <!-- ==================== SECTION 04: EDGE AI & SHENZHEN OPEN HARDWARE ==================== -->
+    <section id="edge-index" class="page-section" style="padding-block:2.5rem;">
+      <div class="container">
+        <div class="section-header" style="margin-bottom:1.25rem;">
+          <div>
+            <span class="eyebrow" style="margin-bottom:0.4rem;">${escapeHtml(t.edgeEyebrow)}</span>
+            <h2 class="section-heading">${escapeHtml(t.edgeHeading)}</h2>
+          </div>
+          <p class="section-lead">${escapeHtml(t.edgeLead)}</p>
+        </div>
+        <div id="edge-table-container"></div>
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 05: METHODOLOGY & COMMUNITY ==================== -->
+    <section id="community" class="page-section page-section-alt" style="padding-block:2.75rem;">
       <div class="container">
         <div style="margin-bottom:1.25rem;">
           <span class="eyebrow" style="margin-bottom:0.45rem;">${escapeHtml(t.commEyebrow)}</span>
@@ -497,8 +697,8 @@ function renderBenchmarkHome(code) {
                 <div class="field-group">
                   <label for="sub-cat">${escapeHtml(t.subCat)}</label>
                   <select id="sub-cat" name="category" class="field-select">
-                    <option value="compute">${isZh ? '本地算力主机 / GPU' : 'Compute / GPU'}</option>
-                    <option value="model">${isZh ? '本地开源模型' : 'Open Model'}</option>
+                    <option value="compute">${isZh ? 'AI 算力卡 / GPU' : 'AI Compute / GPU'}</option>
+                    <option value="model">${isZh ? 'AI 大模型' : 'AI Model'}</option>
                     <option value="edge">${isZh ? '边缘 / 深圳开源板' : 'Edge / Maker Kit'}</option>
                   </select>
                 </div>
@@ -524,10 +724,10 @@ function renderBenchmarkHome(code) {
     </section>
   </main>
 
-  <div id="detail-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Hardware Review Sheet">
+  <div id="detail-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Benchmark Detail Sheet">
     <div class="detail-drawer">
       <div class="drawer-top">
-        <span class="mono" style="font-size:0.74rem;color:var(--accent-copper);text-transform:uppercase;">AgentPCB Lab · Review Sheet</span>
+        <span id="drawer-kicker" class="mono" style="font-size:0.74rem;color:var(--accent-copper);text-transform:uppercase;">AgentPCB Lab · Benchmark Sheet</span>
         <button type="button" id="detail-close-btn" class="util-btn util-btn-icon" aria-label="Close">${ICONS.close}</button>
       </div>
       <div id="detail-drawer-body" style="display:flex;flex-direction:column;gap:1.1rem;"></div>
@@ -587,7 +787,7 @@ function renderDocBody(locale, page) {
 
 function renderNotFound(cssFile, jsFile) {
   const locale = LOCALES.zh;
-  const bodyHtml = `<main id="main-content" class="container notfound-wrap"><div class="notfound-code">ERROR 404 · PAGE NOT FOUND</div><h1>页面未找到</h1><p>返回首页查看 AI 硬件与本地开源模型实测天梯。</p><div class="hero-actions" style="justify-content:center;"><a class="btn btn-primary" href="/">返回中文首页</a><a class="btn btn-secondary" href="/en/">English Home</a></div></main>`;
+  const bodyHtml = `<main id="main-content" class="container notfound-wrap"><div class="notfound-code">ERROR 404 · PAGE NOT FOUND</div><h1>页面未找到</h1><p>返回首页查看 AI 算力芯片与全球大模型独立排行榜。</p><div class="hero-actions" style="justify-content:center;"><a class="btn btn-primary" href="/">返回中文首页</a><a class="btn btn-secondary" href="/en/">English Home</a></div></main>`;
   return renderDocument({ locale, metaTitle: '404 | AgentPCB Lab', description: 'Not found', url: '/404.html', altUrl: '/en/', bodyHtml, cssFile, jsFile });
 }
 
@@ -613,7 +813,7 @@ function build() {
     const outPath = code === 'zh' ? 'index.html' : 'en/index.html';
     const html = renderDocument({
       locale,
-      metaTitle: code === 'zh' ? 'AgentPCB Lab — AI 硬件算力与本地开源模型实测天梯 (2026)' : 'AgentPCB Lab — AI Hardware & Local Open-Model Benchmarks (2026)',
+      metaTitle: code === 'zh' ? 'AgentPCB Lab — AI 算力芯片与全球大模型独立排行榜 (2026)' : 'AgentPCB Lab — AI Compute Silicon & Global Model Benchmarks (2026)',
       description: locale.siteDesc,
       url,
       altUrl,
