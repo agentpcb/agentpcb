@@ -116,7 +116,7 @@ function renderFooter(locale) {
   </footer>`;
 }
 
-function renderDocument({ locale, metaTitle, description, url, altUrl, bodyHtml, cssFile, jsFile }) {
+function renderDocument({ locale, metaTitle, description, url, altUrl, bodyHtml, cssFile, jsFile, extraScripts = [], noIndex = false }) {
   const canonical = `${SITE_ORIGIN}${url}`;
   const altCanonical = `${SITE_ORIGIN}${altUrl}`;
   const zhHref = locale.lang === 'zh-CN' ? canonical : altCanonical;
@@ -129,6 +129,7 @@ function renderDocument({ locale, metaTitle, description, url, altUrl, bodyHtml,
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${escapeHtml(metaTitle)}</title>
   <meta name="description" content="${escapeAttr(description)}">
+  ${noIndex ? '<meta name="robots" content="noindex,nofollow">' : ''}
   <link rel="canonical" href="${canonical}">
   <link rel="alternate" hreflang="zh-CN" href="${zhHref}">
   <link rel="alternate" hreflang="en" href="${enHref}">
@@ -158,6 +159,7 @@ function renderDocument({ locale, metaTitle, description, url, altUrl, bodyHtml,
   ${bodyHtml}
   ${renderFooter(locale)}
   <script defer src="/assets/${jsFile}"></script>
+  ${extraScripts.map((f) => `<script defer src="/assets/${f}"></script>`).join('\n  ')}
 </body>
 </html>`;
 }
@@ -427,9 +429,27 @@ function renderBenchmarkHome(code) {
           <div class="masthead-jumps">
             <a class="jump-chip is-primary" href="#compute-index">${escapeHtml(t.jumpCompute)}</a>
             <a class="jump-chip is-copper" href="#model-index">${escapeHtml(t.jumpModels)}</a>
-            <a class="jump-chip" href="#compare">${escapeHtml(t.jumpPk)}</a>
+            <a class="jump-chip" href="${isZh ? '/articles/' : '/en/articles/'}">${isZh ? '我的文章与随笔 →' : 'My Articles & Notes →'}</a>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- ==================== PERSONAL WRITING & WECHAT COLUMN ==================== -->
+    <section id="writing" class="writing-strip">
+      <div class="container">
+        <div class="writing-strip-head">
+          <div>
+            <span class="eyebrow" style="margin-bottom:0.35rem;">${isZh ? 'PERSONAL COLUMN · 我的文章、感悟与公众号归档' : 'PERSONAL COLUMN · ARTICLES, NOTES & WECHAT ARCHIVE'}</span>
+            <h2 class="section-heading" style="font-size:clamp(1.25rem,2vw,1.55rem);" id="home-author-name">${isZh ? '我的最新文章与随笔' : 'Latest Personal Notes & Articles'}</h2>
+            <p class="section-lead" style="margin-top:0.3rem;font-size:0.9rem;" id="home-author-bio">${isZh ? '记录 AI 算力硬件观察、日常随笔感悟，以及公众号精选文章的长期独立归档。' : 'Personal thoughts, AI hardware notes, and WeChat archive.'}</p>
+          </div>
+          <div class="writing-strip-actions">
+            <a class="btn btn-secondary" style="padding:0.44rem 0.9rem;font-size:0.82rem;" href="${isZh ? '/articles/' : '/en/articles/'}">${isZh ? '浏览全部文章 →' : 'All Articles →'}</a>
+            <a class="btn btn-secondary" style="padding:0.44rem 0.9rem;font-size:0.82rem;" href="/admin/">${isZh ? '后台写文章' : 'Admin CMS'}</a>
+          </div>
+        </div>
+        <div id="home-writing-grid" class="writing-grid"></div>
       </div>
     </section>
 
@@ -785,9 +805,68 @@ function renderDocBody(locale, page) {
   </main>`;
 }
 
+function renderArticlesPage(code) {
+  const isZh = code === 'zh';
+  const cats = isZh
+    ? [
+        { id: 'all', label: '全部内容' },
+        { id: 'note', label: '随笔感悟' },
+        { id: 'article', label: '深度文章' },
+        { id: 'wechat', label: '公众号同步' },
+        { id: 'review', label: '测评笔记' },
+      ]
+    : [
+        { id: 'all', label: 'All' },
+        { id: 'note', label: 'Notes' },
+        { id: 'article', label: 'Essays' },
+        { id: 'wechat', label: 'WeChat Archive' },
+        { id: 'review', label: 'Reviews' },
+      ];
+
+  return `
+  <main id="main-content" class="container articles-shell">
+    <div id="articles-portal">
+      <section class="author-profile-card">
+        <div class="author-avatar" id="profile-avatar-char">A</div>
+        <div class="author-profile-info">
+          <span class="eyebrow" style="margin-bottom:0.25rem;">${isZh ? 'PERSONAL SPACE · 个人专栏与归档' : 'PERSONAL SPACE · ARTICLES & ARCHIVE'}</span>
+          <h1 id="profile-author-name">${isZh ? 'AgentPCB 主理人' : 'AgentPCB Author'}</h1>
+          <p id="profile-author-bio">${isZh ? '记录 AI 算力硬件观察、日常随笔感悟，以及公众号精选文章的长期独立归档。' : 'Personal essays, AI compute notes, and WeChat archive.'}</p>
+          <div class="author-badges">
+            <span class="author-badge" id="profile-wechat-badge" style="display:none;"></span>
+            <span class="author-badge" id="profile-x-badge" style="display:none;"></span>
+            <a class="author-badge" href="/admin/" style="color:var(--accent-primary);border-color:var(--accent-primary);">${isZh ? '✎ 管理后台 / 写文章' : '✎ Admin CMS'}</a>
+          </div>
+        </div>
+      </section>
+
+      <div id="articles-list-view">
+        <div class="filter-subbar">
+          <div class="filter-group">
+            ${cats.map((c, i) => `<button type="button" class="filter-pill${i === 0 ? ' is-active' : ''}" data-art-cat="${escapeAttr(c.id)}">${escapeHtml(c.label)}</button>`).join('')}
+          </div>
+          <div class="lb-right-tools">
+            <input id="articles-search" class="lb-search" type="search" placeholder="${isZh ? '搜索文章标题、关键词或标签...' : 'Search articles...'}" aria-label="Search articles">
+          </div>
+        </div>
+        <div id="articles-feed" class="articles-feed"></div>
+      </div>
+
+      <div id="articles-reader-view" style="display:none;"></div>
+    </div>
+  </main>`;
+}
+
+function renderAdminPage() {
+  return `
+  <main id="main-content" class="container admin-shell">
+    <div id="admin-app"></div>
+  </main>`;
+}
+
 function renderNotFound(cssFile, jsFile) {
   const locale = LOCALES.zh;
-  const bodyHtml = `<main id="main-content" class="container notfound-wrap"><div class="notfound-code">ERROR 404 · PAGE NOT FOUND</div><h1>页面未找到</h1><p>返回首页查看 AI 算力芯片与全球大模型独立排行榜。</p><div class="hero-actions" style="justify-content:center;"><a class="btn btn-primary" href="/">返回中文首页</a><a class="btn btn-secondary" href="/en/">English Home</a></div></main>`;
+  const bodyHtml = `<main id="main-content" class="container notfound-wrap"><div class="notfound-code">ERROR 404 · PAGE NOT FOUND</div><h1>页面未找到</h1><p>返回首页查看 AI 算力芯片与全球大模型独立排行榜，或阅读个人文章。</p><div class="hero-actions" style="justify-content:center;"><a class="btn btn-primary" href="/">返回中文首页</a><a class="btn btn-secondary" href="/articles/">我的文章</a></div></main>`;
   return renderDocument({ locale, metaTitle: '404 | AgentPCB Lab', description: 'Not found', url: '/404.html', altUrl: '/en/', bodyHtml, cssFile, jsFile });
 }
 
@@ -799,10 +878,18 @@ function build() {
 
   const cssContent = fs.readFileSync(path.join(ROOT, 'src/styles/main.css'), 'utf8');
   const jsContent = fs.readFileSync(path.join(ROOT, 'src/scripts/app.js'), 'utf8');
+  const articlesJsContent = fs.readFileSync(path.join(ROOT, 'src/scripts/articles.js'), 'utf8');
+  const adminJsContent = fs.readFileSync(path.join(ROOT, 'src/scripts/admin.js'), 'utf8');
+
   const cssFile = `main.${hashContent(cssContent)}.css`;
   const jsFile = `app.${hashContent(jsContent)}.js`;
+  const articlesJsFile = `articles.${hashContent(articlesJsContent)}.js`;
+  const adminJsFile = `admin.${hashContent(adminJsContent)}.js`;
+
   fs.writeFileSync(path.join(DIST, 'assets', cssFile), cssContent);
   fs.writeFileSync(path.join(DIST, 'assets', jsFile), jsContent);
+  fs.writeFileSync(path.join(DIST, 'assets', articlesJsFile), articlesJsContent);
+  fs.writeFileSync(path.join(DIST, 'assets', adminJsFile), adminJsContent);
 
   const sitemapUrls = [];
 
@@ -813,18 +900,61 @@ function build() {
     const outPath = code === 'zh' ? 'index.html' : 'en/index.html';
     const html = renderDocument({
       locale,
-      metaTitle: code === 'zh' ? 'AgentPCB Lab — AI 算力芯片与全球大模型独立排行榜 (2026)' : 'AgentPCB Lab — AI Compute Silicon & Global Model Benchmarks (2026)',
+      metaTitle: code === 'zh' ? 'AgentPCB Lab — 个人主页 · AI 算力芯片与全球大模型独立排行榜 (2026)' : 'AgentPCB Lab — Personal Hub · AI Compute Silicon & Global Model Benchmarks (2026)',
       description: locale.siteDesc,
       url,
       altUrl,
       bodyHtml: renderBenchmarkHome(code),
       cssFile,
       jsFile,
+      extraScripts: [articlesJsFile],
     });
     const dest = path.join(DIST, outPath);
     ensureDir(path.dirname(dest));
     fs.writeFileSync(dest, html);
     sitemapUrls.push(`${SITE_ORIGIN}${url}`);
+  }
+
+  // Personal Articles & WeChat Archive Pages (/articles/ & /en/articles/)
+  for (const code of ['zh', 'en']) {
+    const locale = LOCALES[code];
+    const url = code === 'zh' ? '/articles/' : '/en/articles/';
+    const altUrl = code === 'zh' ? '/en/articles/' : '/articles/';
+    const outPath = code === 'zh' ? 'articles/index.html' : 'en/articles/index.html';
+    const html = renderDocument({
+      locale,
+      metaTitle: code === 'zh' ? '我的文章、随笔感悟与公众号归档 | AgentPCB' : 'Articles, Personal Notes & Archive | AgentPCB',
+      description: code === 'zh' ? '个人独立主页专栏：随笔感悟、深度文章、AI 硬件测评笔记与公众号文章统一归档。' : 'Personal essays, notes, and WeChat article archive on AgentPCB.',
+      url,
+      altUrl,
+      bodyHtml: renderArticlesPage(code),
+      cssFile,
+      jsFile,
+      extraScripts: [articlesJsFile],
+    });
+    const dest = path.join(DIST, outPath);
+    ensureDir(path.dirname(dest));
+    fs.writeFileSync(dest, html);
+    sitemapUrls.push(`${SITE_ORIGIN}${url}`);
+  }
+
+  // Personal Admin CMS Page (/admin/ — noindex)
+  {
+    const html = renderDocument({
+      locale: LOCALES.zh,
+      metaTitle: '管理后台 · 个人文章与主页编辑 | AgentPCB',
+      description: 'AgentPCB Personal CMS Admin',
+      url: '/admin/',
+      altUrl: '/articles/',
+      bodyHtml: renderAdminPage(),
+      cssFile,
+      jsFile,
+      extraScripts: [articlesJsFile, adminJsFile],
+      noIndex: true,
+    });
+    const dest = path.join(DIST, 'admin/index.html');
+    ensureDir(path.dirname(dest));
+    fs.writeFileSync(dest, html);
   }
 
   for (const code of ['zh', 'en']) {
@@ -841,8 +971,8 @@ function build() {
   fs.writeFileSync(path.join(DIST, '404.html'), renderNotFound(cssFile, jsFile));
   const sitemapXml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemapUrls.map((u) => `  <url><loc>${u}</loc><lastmod>${DATA_UPDATED}</lastmod></url>`).join('\n')}\n</urlset>\n`;
   fs.writeFileSync(path.join(DIST, 'sitemap.xml'), sitemapXml);
-  fs.writeFileSync(path.join(DIST, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${SITE_ORIGIN}/sitemap.xml\n`);
-  console.log(`Built ${sitemapUrls.length} pages -> dist/ (${cssFile}, ${jsFile})`);
+  fs.writeFileSync(path.join(DIST, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /admin/\nSitemap: ${SITE_ORIGIN}/sitemap.xml\n`);
+  console.log(`Built ${sitemapUrls.length} public pages + /admin/ -> dist/ (${cssFile}, ${jsFile}, ${articlesJsFile}, ${adminJsFile})`);
 }
 
 build();

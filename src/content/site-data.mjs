@@ -12,8 +12,8 @@ export const LOCALES = {
     nav: [
       { label: '01 算力芯片榜', href: '/#compute-index', match: '/#compute-index' },
       { label: '02 大模型榜', href: '/#model-index', match: '/#model-index' },
+      { label: '我的文章', href: '/articles/', match: '/articles' },
       { label: '两两对比', href: '/#compare', match: '/#compare' },
-      { label: '边缘开发板', href: '/#edge-index', match: '/#edge-index' },
       { label: '社区与口径', href: '/#community', match: '/#community' },
       { label: '硬件文档', href: '/docs/', match: '/docs' },
     ],
@@ -27,16 +27,16 @@ export const LOCALES = {
       next: '下一页',
       toggleTheme: '切换浅色/深色主题',
       githubLabel: 'GitHub 仓库',
-      footerDesc: '独立、透明的 AI 算力芯片与大模型双轨排行榜：算力榜看 PFLOPS/TOPS、显存带宽与国际/国内双轨价；模型榜参考 Artificial Analysis v5.1 与 Arena 横评全球顶尖闭源与开源模型。',
-      footerBuilt: 'AgentPCB Lab · 独立数据 · 社区共建',
+      footerDesc: '独立、透明的 AI 算力芯片与大模型双轨排行榜，以及个人随笔感悟与公众号文章归档主页。',
+      footerBuilt: 'AgentPCB Lab · 独立数据 · 个人专栏',
       footerCols: [
         {
-          title: '核心榜单',
+          title: '核心栏目',
           links: [
             { label: '01 AI 算力芯片排行榜', href: '/#compute-index' },
             { label: '02 全球大模型能力榜', href: '/#model-index' },
-            { label: '硬件两两 PK 对比', href: '/#compare' },
-            { label: '边缘 AI & 深圳开源板', href: '/#edge-index' },
+            { label: '我的文章与公众号归档', href: '/articles/' },
+            { label: '写文章 / 个人后台', href: '/admin/' },
           ],
         },
         {
@@ -287,8 +287,8 @@ export const LOCALES = {
     nav: [
       { label: '01 Compute Index', href: '/en/#compute-index', match: '/en/#compute-index' },
       { label: '02 Model Index', href: '/en/#model-index', match: '/en/#model-index' },
+      { label: 'Articles', href: '/en/articles/', match: '/en/articles' },
       { label: 'Compare', href: '/en/#compare', match: '/en/#compare' },
-      { label: 'Edge Kits', href: '/en/#edge-index', match: '/en/#edge-index' },
       { label: 'Methodology', href: '/en/#community', match: '/en/#community' },
       { label: 'Docs', href: '/en/docs/', match: '/en/docs' },
     ],
@@ -302,16 +302,16 @@ export const LOCALES = {
       next: 'Next',
       toggleTheme: 'Toggle light and dark theme',
       githubLabel: 'GitHub Repository',
-      footerDesc: 'Independent dual-track benchmarks for AI compute silicon (PFLOPS/TOPS, bandwidth & USD/CNY pricing) and global frontier + open-weight AI models (Artificial Analysis v5.1 & Arena).',
-      footerBuilt: 'AgentPCB Lab · Open Data · Community Driven',
+      footerDesc: 'Personal writing hub, WeChat archive, and independent dual-track benchmarks for AI compute silicon and global AI models.',
+      footerBuilt: 'AgentPCB Lab · Open Data · Personal Column',
       footerCols: [
         {
-          title: 'Leaderboards',
+          title: 'Sections',
           links: [
             { label: '01 AI Compute Silicon Index', href: '/en/#compute-index' },
             { label: '02 Global AI Model Index', href: '/en/#model-index' },
-            { label: 'Hardware PK Compare', href: '/en/#compare' },
-            { label: 'Edge AI & Maker Kits', href: '/en/#edge-index' },
+            { label: 'Articles & Notes', href: '/en/articles/' },
+            { label: 'Admin CMS', href: '/admin/' },
           ],
         },
         {

@@ -28,7 +28,7 @@ tar -czf - -C server api_server.py agentpcb-api.service nginx-api.conf | ssh -o 
   set -euo pipefail
   rm -rf /tmp/agentpcb_api_stage && mkdir -p /tmp/agentpcb_api_stage
   tar -xzf - -C /tmp/agentpcb_api_stage
-  sudo mkdir -p /opt/agentpcb-api /var/lib/agentpcb
+  sudo mkdir -p /opt/agentpcb-api /var/lib/agentpcb /var/lib/agentpcb/uploads
   sudo cp /tmp/agentpcb_api_stage/api_server.py /opt/agentpcb-api/api_server.py
   sudo chmod 755 /opt/agentpcb-api/api_server.py
   sudo chown -R www:www /opt/agentpcb-api /var/lib/agentpcb
